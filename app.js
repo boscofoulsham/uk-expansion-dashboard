@@ -171,7 +171,7 @@
       if (k === 'tax') return mode === 'scale' || !(m.reg_threshold.value > 0)
         ? `${rateOf(C)} ${taxWord(C)}${['US', 'CA'].includes(C.iso) ? ' on average' : ''}, the lowest of the 20`
         : `${rateOf(C)} ${taxWord(C)}, no registration until ${m.reg_threshold.display.replace(' per state', '')} a year`;
-      if (k === 'cost') return `${m.duty_fashion.display} duty on UK-made T‑shirts, GBP/${C.currency} 12-month volatility ${m.fx_vol.display}`;
+      if (k === 'cost') return `${m.duty_fashion.display} duty on UK-made T‑shirts, GBP/${C.currency} 12‑month volatility ${m.fx_vol.display}`;
       return `bought ${m.uk_exports.display} of UK goods in 2025, ${m.uk_exports_chg.value >= 0 ? 'up' : 'down'} ${nf(Math.abs(m.uk_exports_chg.value), 0)}% on 2024`;
     };
     $('picks').innerHTML = d.factors.map((f) => {
