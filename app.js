@@ -85,9 +85,9 @@
       add(c.iso === 'US' ? 'Sales tax' : 'VAT or GST', 'vat_rate');
       add('Register from', 'reg_threshold');
     } else if (fkey === 'cost') {
-      add(`Duty, UK-made`, `duty_${product}`);
-      add('Normal (MFN) duty rate', `duty_mfn_${product}`);
-      add(`GBP/${c.currency} volatility, 12 months`, 'fx_vol');
+      add(`Duty, UK-made goods`, `duty_${product}`);
+      add('MFN rate, any origin', `duty_mfn_${product}`);
+      add(`GBP/${c.currency} volatility, annualised`, 'fx_vol');
       add(`Online spend by card${m.card_share.imputed ? '' : ', 2025'}`, 'card_share');
       add('Local payment method', 'payments');
     } else if (fkey === 'demand') {
@@ -148,12 +148,12 @@
     const P = state.data.products[product];
     const tax = c.iso === 'US' ? 'sales tax' : c.iso === 'JP' ? 'consumption tax' : ['CA', 'AU', 'NZ', 'SG'].includes(c.iso) ? 'GST' : 'VAT';
     const rate = m.vat_rate.display.replace(' avg', '').replace(' GST', '');
-    const rk = (k) => `#${r['rank_' + k]}`;
+    const rk = (k) => `#${r['rank_' + k]} of 20`;
     if (weak) {
       switch (fkey) {
         case 'size': {
           const maxHh = Math.max(...state.data.countries.map((x) => x.metrics.household_spend.value));
-          return `small market, households spend ${m.household_spend.display}, ${nf(m.household_spend.value / maxHh * 100, 0)}% of US household spend`;
+          return `small market, households spent ${m.household_spend.display} in 2024, ${nf(m.household_spend.value / maxHh * 100, 0)}% of the US figure`;
         }
         case 'tax': return `${rate} ${tax}, due from the first sale`;
         case 'cost': return `${m[`duty_${product}`].display} duty on UK-made ${P.short}s`;
@@ -163,9 +163,9 @@
     switch (fkey) {
       case 'size': return `<b>${rk('size')} for market size:</b> households spend ${m.household_spend.display}` + (m.online_share.imputed ? '' : `, ${m.online_share.display} buy online`);
       case 'tax': return m.reg_threshold.value > 0
-        ? `<b>${rk('tax')} for low tax:</b> ${rate} ${tax}, no registration until ${m.reg_threshold.display.replace(' per state', '')}${c.iso === 'US' ? ' in most states' : ''}`
+        ? `<b>${rk('tax')} for low tax:</b> ${rate} ${tax}, no registration until ${m.reg_threshold.display.replace(' per state', '')} of sales a year${c.iso === 'US' ? ' in most states' : ''}`
         : `<b>${rk('tax')} for low tax:</b> ${rate} ${tax}`;
-      case 'cost': return `<b>${rk('cost')} for low cost:</b> ${m[`duty_${product}`].display} duty on UK-made ${P.short}s, GBP/${c.currency} volatility ${m.fx_vol.display} a year`;
+      case 'cost': return `<b>${rk('cost')} for low cost:</b> ${m[`duty_${product}`].display} duty on UK-made ${P.short}s, GBP/${c.currency} annualised volatility ${m.fx_vol.display}`;
       case 'demand': return `<b>${rk('demand')} for UK demand:</b> bought ${m.uk_exports.display} of UK goods in 2025, ${m.uk_exports_chg.value >= 0 ? 'up' : 'down'} ${nf(Math.abs(m.uk_exports_chg.value), 0)}% on 2024`;
     }
     return '';
