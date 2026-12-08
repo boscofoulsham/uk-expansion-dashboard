@@ -76,24 +76,24 @@
     const m = c.metrics;
     const P = state.data.products[product];
     const out = [];
-    const add = (label, key, text) => { if (m[key]) out.push({ label, m: m[key], text: text ?? m[key].display }); };
+    const add = (label, key, text) => { if (m[key]) out.push({ label, m: m[key], text: text ?? (m[key].imputed ? 'No data' : m[key].display) }); };
     if (fkey === 'size') {
-      add('Adults buying online', 'online_share');
+      add(`Adults buying online${m.online_share.imputed ? '' : ', ' + m.online_share.as_of}`, 'online_share');
       add('Household spend, 2024', 'household_spend');
-      add('Use foreign sellers', 'cross_border');
+      add(`Buy from foreign sellers${m.cross_border.imputed ? '' : ', ' + m.cross_border.as_of}`, 'cross_border');
     } else if (fkey === 'tax') {
       add('VAT or GST', 'vat_rate');
       add('Register from', 'reg_threshold');
     } else if (fkey === 'cost') {
       add(`Duty, UK-made`, `duty_${product}`);
       add('Duty, not UK origin', `duty_mfn_${product}`);
-      add('GBP volatility, 12m', 'fx_vol');
-      add('Paid by card', 'card_share');
+      add(`GBP/${c.currency} volatility, 12 months`, 'fx_vol');
+      add(`Paid by card${m.card_share.imputed ? '' : ', 2025'}`, 'card_share');
       add('Local method', 'payments');
     } else if (fkey === 'demand') {
       add('UK goods exports, 2025', 'uk_exports');
       add('Change on 2024', 'uk_exports_chg');
-      add('Per resident', 'uk_exports_pc');
+      add('Per resident, 2025', 'uk_exports_pc');
     }
     return out;
   }
@@ -114,7 +114,7 @@
 
     // legend
     $('legend').innerHTML = d.factors.map((f) => `<li><i style="background:var(--${f.key})"></i>${f.label}</li>`).join('') +
-      `<li class="legend-chip">Chip: places vs ${other}</li>`;
+      `<li class="legend-chip">▲▼ vs ${other}</li>`;
 
     // ranking rows
     const ol = $('ranking');
@@ -146,19 +146,27 @@
   function phrase(c, fkey, product, r, weak) {
     const m = c.metrics;
     const P = state.data.products[product];
+    const tax = c.iso === 'US' ? 'average sales tax' : c.iso === 'JP' ? 'consumption tax' : ['CA', 'AU', 'NZ', 'SG'].includes(c.iso) ? 'GST' : 'VAT';
+    const rate = m.vat_rate.display.replace(' avg', '').replace(' GST', '');
     switch (fkey) {
-      case 'size':
-        if (weak) return `a small market, households spend ${m.household_spend.display} a year`;
+      case 'size': {
+        if (weak) {
+          const maxHh = Math.max(...state.data.countries.map((x) => x.metrics.household_spend.value));
+          return `a small market, with household spending of ${m.household_spend.display}, ${nf(m.household_spend.value / maxHh * 100, 0)}% of the US figure`;
+        }
         return m.online_share.imputed ? `households spend ${m.household_spend.display} a year` : `households spend ${m.household_spend.display} a year and ${m.online_share.display} of adults buy online`;
+      }
       case 'tax':
-        if (weak) return m.reg_threshold.value > 0 ? `${m.vat_rate.display} ${c.iso === 'US' ? 'sales tax' : 'VAT'}` : `${m.vat_rate.display} VAT, charged from the first sale`;
-        return m.reg_threshold.value > 0 ? `${m.vat_rate.display} ${c.iso === 'US' ? 'sales tax' : 'VAT'} and no registration until ${m.reg_threshold.display} of sales` : `${m.vat_rate.display} VAT`;
+        if (weak) return m.reg_threshold.value > 0 ? `${rate} ${tax}` : `${rate} ${tax}, due from the first sale`;
+        return m.reg_threshold.value > 0 ? `${rate} ${tax} and no registration until ${m.reg_threshold.phrase} of sales` : `${rate} ${tax}`;
       case 'cost':
         if (weak) return `${m[`duty_${product}`].display} duty on UK-made ${P.short}s`;
-        return `${m[`duty_${product}`].display} duty on UK-made ${P.short}s and GBP moves ${m.fx_vol.display} a year`;
-      case 'demand':
-        if (weak) return `only ${m.uk_exports.display} of UK goods bought in 2025`;
-        return `it bought ${m.uk_exports.display} of UK goods in 2025, #${r.rank_demand} of 20`;
+        return `${m[`duty_${product}`].display} duty on UK-made ${P.short}s and GBP/${c.currency} volatility of ${m.fx_vol.display} a year`;
+      case 'demand': {
+        const chg = `${m.uk_exports_chg.display} on 2024`;
+        if (weak) return `only ${m.uk_exports.display} of UK goods bought in 2025 (${chg})`;
+        return `it bought ${m.uk_exports.display} of UK goods in 2025 (${chg}), #${r.rank_demand} of 20`;
+      }
     }
     return '';
   }
@@ -175,21 +183,22 @@
     const why = (r, C) => {
       const o = order(r);
       const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
-      return `<b>${short(C)}, ${Math.round(r.total)}/100.</b> ${cap(phrase(C, o[0], product, r))}; ${phrase(C, o[1], product, r)}. Watch: ${phrase(C, o[3], product, r, true)}.`;
+      return `<b>${short(C)}, ${Math.round(r.total)}/100.</b> ${cap(phrase(C, o[0], product, r))}; ${phrase(C, o[1], product, r)}.<span class="watch"><em>Watch:</em> ${phrase(C, o[3], product, r, true)}.</span>`;
     };
     const lead = Math.round(b.total) - Math.round(c3.total);
     $('hero-why').innerHTML = [
       `<li>${why(a, A)}</li>`,
       `<li>${why(b, B)}</li>`,
-      `<li><b>Close behind:</b> ${short(C3)} on ${Math.round(c3.total)}, ${lead} point${lead === 1 ? '' : 's'} back, then ${short(byIso[rows[3].iso])} on ${Math.round(rows[3].total)}.</li>`,
+      `<li><b>Close behind ${short(B)}:</b> ${short(C3)} on ${Math.round(c3.total)}, ${lead} point${lead === 1 ? '' : 's'} back, then ${short(byIso[rows[3].iso])} on ${Math.round(rows[3].total)}.</li>`,
     ].join('');
   }
 
   function srcLink(m) {
     if (!m.source_url) return '';
     const label = m.source_short || 'source';
-    return `<a href="${m.source_url}" target="_blank" rel="noopener" title="${escapeAttr(m.source_name + (m.as_of ? ', ' + m.as_of : '') + (m.note ? '. ' + m.note : ''))}">${label}</a>`;
+    return `<a href="${m.source_url}" target="_blank" rel="noopener" title="${escapeAttr(m.source_name + (m.as_of ? ', ' + niceAsOf(m.as_of) : '') + (m.public_note ? '. ' + m.public_note : ''))}">${label}</a>`;
   }
+  function niceAsOf(a) { return String(a).replace(/(\d{4})-(\d{2})-(\d{2})/g, (_, y, mo, d) => niceDate(`${y}-${mo}-${d}`) + ' ' + y); }
   function escapeAttr(s) { return String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;'); }
 
   function renderDetail() {
@@ -208,6 +217,7 @@
         <div class="tile-top"><span class="tile-name"><i style="background:var(--${f.key})"></i>${f.label}</span><span class="tile-rank">#${r['rank_' + f.key]} of 20</span></div>
         <div class="tile-score">${Math.round(r.fs[f.key])}<small>/100</small></div>
         <ul class="facts">${facts}</ul>
+        <p class="tile-why">${f.why}</p>
       </div>`;
     }).join('');
   }
@@ -241,8 +251,8 @@
       m.display = fmt.pct(vol[cur], 1);
       const rate = rates[cur];
       const r = rate >= 100 ? nf(rate, 0) : nf(rate, rate >= 10 ? 2 : 4);
-      m.note = `£1 = ${r} ${cur} on ${asOf}; GBP ${chg[cur] >= 0 ? 'up' : 'down'} ${nf(Math.abs(chg[cur]), 1)}% on a year earlier. Annualised standard deviation of daily changes over ${dates.length} ECB fixing days.`;
-      m.as_of = `12 months to ${asOf}`;
+      m.public_note = `£1 = ${r} ${cur} on ${niceDate(asOf)} ${asOf.slice(0, 4)}; GBP ${chg[cur] >= 0 ? 'up' : 'down'} ${nf(Math.abs(chg[cur]), 1)}% on a year earlier. Annualised standard deviation of daily changes over ${dates.length} ECB fixing days.`;
+      m.as_of = `12 months to ${niceDate(asOf)} ${asOf.slice(0, 4)}`;
       if (live) { m.source_name = 'ECB euro reference rates, live via the Frankfurter API'; m.source_url = `${FEED_BASE}/latest?base=GBP`; }
     });
   }
@@ -289,12 +299,12 @@
     }
     if (state.feed === 'live') {
       chip.className = 'chip chip-live'; chip.textContent = `Live ECB rates, ${niceDate(state.feedInfo.date)}`;
-      line.innerHTML = `Live from <a href="${ECB_PAGE}" target="_blank" rel="noopener">ECB reference rates</a>, ONS, OECD, Eurostat and national tax authorities`;
+      line.innerHTML = `Exchange rates live from the <a href="${ECB_PAGE}" target="_blank" rel="noopener">ECB</a>; other data from ONS, OECD, Eurostat, World Bank and tax and customs authorities`;
       $('updated').textContent = londonTime(state.feedInfo.fetched);
       $('updated').setAttribute('datetime', state.feedInfo.fetched.toISOString());
     } else {
       chip.className = 'chip chip-snap'; chip.textContent = `Live feed offline, using ${niceDate(state.feedInfo.date)} snapshot`;
-      line.innerHTML = `From <a href="${ECB_PAGE}" target="_blank" rel="noopener">ECB reference rates</a> (snapshot), ONS, OECD, Eurostat and national tax authorities`;
+      line.innerHTML = `Exchange rates from the last <a href="${ECB_PAGE}" target="_blank" rel="noopener">ECB</a> snapshot; other data from ONS, OECD, Eurostat, World Bank and tax and customs authorities`;
       $('updated').textContent = state.data.fx.snapshot.time_label;
       $('updated').setAttribute('datetime', state.data.generated_at);
     }
@@ -326,7 +336,18 @@
     $('refresh').addEventListener('click', loadFeed);
   }
 
+  // Keep the one-screen layout on shorter laptop windows by scaling the page, rather than clipping or scrolling.
+  function fitToScreen() {
+    const page = document.querySelector('.page');
+    const desktop = window.matchMedia('(min-width: 1101px) and (min-height: 675px)').matches;
+    const z = desktop ? Math.min(1, window.innerHeight / 900) : 1;
+    page.style.zoom = z === 1 ? '' : String(z);
+    page.style.height = desktop && z < 1 ? `${window.innerHeight / z}px` : '';
+  }
+
   async function init() {
+    fitToScreen();
+    window.addEventListener('resize', fitToScreen);
     const res = await fetch('data.json', { cache: 'no-store' });
     state.data = await res.json();
     bind();
