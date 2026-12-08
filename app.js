@@ -84,7 +84,7 @@
       add('Household spend, 2024', 'household_spend');
       add(`Bought from abroad${m.cross_border.imputed ? '' : ', ' + m.cross_border.as_of}`, 'cross_border');
     } else if (fkey === 'tax') {
-      add(['US', 'CA'].includes(c.iso) ? 'Sales tax, average' : 'VAT or GST', 'vat_rate');
+      add(['US', 'CA'].includes(c.iso) ? 'Sales tax' : 'VAT or GST', 'vat_rate');
       add('Register above', 'reg_threshold', state.mode === 'scale' ? { note: 'not scored' } : {});
     } else if (fkey === 'cost') {
       add('Duty, UK-made T-shirts', 'duty_fashion');
@@ -155,17 +155,23 @@
       g ? g.keys.push(f.key) : groups.push({ iso, keys: [f.key] });
     });
     const list = (xs) => xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`;
-    const clause = (g) => `${theName(byIso[g.iso])} ${list(g.keys.map((k) => role[k]))}`;
+    const runnerUp = (k) => [...rows].sort((a, b) => b.fs[k] - a.fs[k])[1];
+    const near = (k) => { const ru = runnerUp(k); return Math.round(ru.fs[k]) === Math.round(leader[k].fs[k]) ? `, just ahead of ${theName(byIso[ru.iso])}` : ''; };
+    const clause = (g) => {
+      const parts = g.keys.map((k) => role[k] + near(k));
+      const tidy = parts.map((p, i) => (i > 0 && p.startsWith('is ') && parts[i - 1].startsWith('is ') ? p.slice(3) : p));
+      return `${theName(byIso[g.iso])} ${list(tidy)}`;
+    };
     $('hero-kicker').textContent = `What the data shows for a UK fashion brand ${d.modes[mode].kicker}`;
     $('hero-head').textContent = groups.length === 1 ? `${cap(theName(byIso[groups[0].iso]))} leads on all four factors.` : 'No market leads on all four factors.';
     $('behind').innerHTML = cap(groups.map(clause).join('; ')) + '.';
     const fact = (k, C) => {
       const m = C.metrics;
-      if (k === 'size') return `households spend ${m.household_spend.display} a year`;
+      if (k === 'size') return `households spent ${m.household_spend.display} in 2024`;
       if (k === 'tax') return mode === 'scale' || !(m.reg_threshold.value > 0)
-        ? `${rateOf(C)} ${taxWord(C)}${['US', 'CA'].includes(C.iso) ? ' on average' : ''}, the lowest rate here`
+        ? `${rateOf(C)} ${taxWord(C)}${['US', 'CA'].includes(C.iso) ? ' on average' : ''}, the lowest of the 20`
         : `${rateOf(C)} ${taxWord(C)}, no registration until ${m.reg_threshold.display.replace(' per state', '')} a year`;
-      if (k === 'cost') return `${m.duty_fashion.display} duty on UK-made T‑shirts, GBP/${C.currency} volatility ${m.fx_vol.display}`;
+      if (k === 'cost') return `${m.duty_fashion.display} duty on UK-made T‑shirts, GBP/${C.currency} 12-month volatility ${m.fx_vol.display}`;
       return `bought ${m.uk_exports.display} of UK goods in 2025, ${m.uk_exports_chg.value >= 0 ? 'up' : 'down'} ${nf(Math.abs(m.uk_exports_chg.value), 0)}% on 2024`;
     };
     $('picks').innerHTML = d.factors.map((f) => {
@@ -176,8 +182,8 @@
     }).join('');
     const chg = state.fxChg;
     if (chg.USD !== undefined) {
-      const mv = (cur, sym) => `${sym}${nf(chg[cur + '_rate'], 2)} (${chg[cur] >= 0 ? 'up' : 'down'} ${nf(Math.abs(chg[cur]), 1)}% on a year ago)`;
-      $('fxline').innerHTML = `<b>${state.feed === 'live' ? 'Live' : 'Snapshot'}:</b> £1 buys ${mv('USD', 'US$')} and ${mv('EUR', '€')}.`;
+      const mv = (cur, sym) => `${sym}${nf(chg[cur + '_rate'], 2)} (${chg[cur] >= 0 ? 'up' : 'down'} ${nf(Math.abs(chg[cur]), 1)}% in 12 months)`;
+      $('fxline').innerHTML = `<b>${state.feed === 'live' ? 'Live' : 'Snapshot'}, ECB ${niceDate(chg.date)}:</b> £1 buys ${mv('USD', 'US$')} and ${mv('EUR', '€')}.`;
     }
   }
 
@@ -199,7 +205,7 @@
     const c = d.countries.find((x) => x.iso === iso);
     $('d-name').textContent = c.name;
     const pinNote = state.pinned === iso ? `<span class="pin-note">Pinned · <button type="button" class="linkbtn" id="unpin">clear</button></span>` : `<span class="pin-hint">${canHover() ? 'Click' : 'Tap'} a country to pin it</span>`;
-    $('d-rank').innerHTML = `${pinNote}<span>Place <b>${r.rank}</b> of 20 &nbsp;·&nbsp; score <b>${Math.round(r.total)}</b></span>`;
+    $('d-rank').innerHTML = `${pinNote}<span>Rank ${r.rank} of 20 · ${Math.round(r.total)}/100 overall</span>`;
     document.querySelectorAll('.row').forEach((el) => { el.setAttribute('aria-current', el.dataset.iso === iso); el.classList.toggle('pinned', el.dataset.iso === state.pinned); });
     const un = $('unpin'); if (un) un.addEventListener('click', () => { state.pinned = null; renderDetail(); });
     $('tiles').innerHTML = d.factors.map((f) => {
@@ -239,7 +245,7 @@
       vol[cur] = sd * Math.sqrt(252) * 100;
       chg[cur] = (s[s.length - 1] / s[0] - 1) * 100;
     });
-    state.fxChg = { USD: chg.USD, EUR: chg.EUR, USD_rate: rates.USD, EUR_rate: rates.EUR };
+    state.fxChg = { USD: chg.USD, EUR: chg.EUR, USD_rate: rates.USD, EUR_rate: rates.EUR, date: asOf };
     d.countries.forEach((c) => {
       const cur = c.currency;
       const m = c.metrics.fx_vol;
@@ -294,7 +300,7 @@
       return;
     }
     if (state.feed === 'live') {
-      $('fx-note').textContent = 'Exchange rates are live';
+      $('fx-note').textContent = 'Exchange rates are the ECB\'s latest daily rates, fetched live';
       chip.className = 'chip chip-live'; chip.textContent = `ECB rates, ${niceDate(state.feedInfo.date)} ${state.feedInfo.date.slice(0, 4)}`;
       line.innerHTML = `live from the <a href="${ECB_PAGE}" target="_blank" rel="noopener">ECB</a>, ONS, OECD, Eurostat, World Bank and tax authorities`;
       $('updated-wrap').innerHTML = `updated <time id="updated" datetime="${state.feedInfo.fetched.toISOString()}">${londonTime(state.feedInfo.fetched)}</time> UK time`;
