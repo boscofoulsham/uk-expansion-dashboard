@@ -7,9 +7,7 @@
   const FEED_PAGE = 'https://frankfurter.dev';
   const ECB_PAGE = 'https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html';
 
-  const PRODUCT = 'fashion'; // duties shown for a cotton T-shirt, HS 6109.10
-  const state = { data: null, mode: 'start', pinned: null, preview: null, feed: 'loading', feedInfo: null, fxChg: {} };
-  const shown = () => state.preview || state.pinned || (state.rows && state.rows[0].iso);
+  const state = { data: null, product: 'fashion', selected: null, feed: 'loading', feedInfo: null, pinned: false };
   const $ = (id) => document.getElementById(id);
 
   // ---------- formatting ----------
@@ -28,19 +26,18 @@
     return m && typeof m.value === 'number' ? m.value : null;
   }
 
-  function scoreAll(mode) {
+  function scoreAll(product) {
     const d = state.data;
     const countries = d.countries;
     const factorScores = {};
     countries.forEach((c) => (factorScores[c.iso] = {}));
+    const partRanks = {};
 
     d.factors.forEach((f) => {
       const raw = {};
       countries.forEach((c) => (raw[c.iso] = 0));
       f.parts.forEach((p) => {
-        const w = typeof p.weight === 'object' ? p.weight[mode] : p.weight;
-        if (!w) return;
-        const key = p.metric;
+        const key = p.metric.replace('{p}', product);
         const vals = countries.map((c) => {
           let v = metricValue(c, key);
           if (v === null) return null;
@@ -53,7 +50,7 @@
           let v = vals[i];
           let s = max === min ? 50 : ((v - min) / (max - min)) * 100;
           if (p.dir < 0) s = 100 - s;
-          raw[c.iso] += s * w;
+          raw[c.iso] += s * p.weight;
         });
       });
       countries.forEach((c) => (factorScores[c.iso][f.key] = raw[c.iso]));
@@ -75,20 +72,21 @@
   }
 
   // ---------- facts shown per factor tile ----------
-  function factList(c, fkey) {
+  function factList(c, fkey, product) {
     const m = c.metrics;
+    const P = state.data.products[product];
     const out = [];
-    const add = (label, key, extra) => { if (m[key]) out.push({ label, m: m[key], text: m[key].imputed ? 'No data, median used' : m[key].display, ...extra }); };
+    const add = (label, key, text) => { if (m[key]) out.push({ label, m: m[key], text: text ?? (m[key].imputed ? 'No data, median used' : m[key].display) }); };
     if (fkey === 'size') {
       add(`Adults buying online${m.online_share.imputed ? '' : ', ' + m.online_share.as_of}`, 'online_share');
       add('Household spend, 2024', 'household_spend');
       add(`Bought from abroad${m.cross_border.imputed ? '' : ', ' + m.cross_border.as_of}`, 'cross_border');
     } else if (fkey === 'tax') {
-      add(['US', 'CA'].includes(c.iso) ? 'Sales tax' : 'VAT or GST', 'vat_rate');
-      add('Register above', 'reg_threshold', state.mode === 'scale' ? { note: 'not scored' } : {});
+      add(c.iso === 'US' ? 'Sales tax' : 'VAT or GST', 'vat_rate');
+      add('Register above', 'reg_threshold');
     } else if (fkey === 'cost') {
-      add('Duty, UK-made T-shirts', 'duty_fashion');
-      add('Base rate (MFN)', 'duty_mfn_fashion');
+      add(`Duty, UK-made goods`, `duty_${product}`);
+      add('Base rate (MFN)', `duty_mfn_${product}`);
       add(`GBP/${c.currency} volatility, 12 months`, 'fx_vol');
       add(`Online spend by card${m.card_share.imputed ? '' : ', 2025'}`, 'card_share');
       add('Local payment method', 'payments');
@@ -103,26 +101,33 @@
   // ---------- rendering ----------
   function render() {
     const d = state.data;
-    const mode = state.mode;
-    const other = mode === 'start' ? 'scale' : 'start';
-    const rows = scoreAll(mode);
-    const otherRank = Object.fromEntries(scoreAll(other).map((r) => [r.iso, r.rank]));
+    const product = state.product;
+    const other = product === 'fashion' ? 'electronics' : 'fashion';
+    const rows = scoreAll(product);
+    const otherRows = scoreAll(other);
+    const otherRank = Object.fromEntries(otherRows.map((r) => [r.iso, r.rank]));
     state.rows = rows;
+    if (!state.selected || !state.pinned) state.selected = rows[0].iso;
 
-    $('toggle-note').textContent = d.modes[mode].note;
+    // toggle note
+    $('toggle-note').textContent = `Duty on a £75 parcel of ${d.products[product].plural}`;
+
+    // legend
     $('legend').innerHTML = d.factors.map((f) => `<li><i style="background:var(--${f.key})"></i>${f.legend || f.label}</li>`).join('') +
-      `<li class="legend-chip">▲▼ places vs ${d.modes[mode].other}</li>`;
+      `<li class="legend-chip">▲▼ places vs ${other}</li>`;
 
-    $('ranking').innerHTML = rows.map((r) => {
-      const dlt = otherRank[r.iso] - r.rank;
+    // ranking rows
+    const ol = $('ranking');
+    ol.innerHTML = rows.map((r) => {
+      const dlt = otherRank[r.iso] - r.rank; // positive: higher for this product
       const cls = dlt > 0 ? 'up' : dlt < 0 ? 'down' : 'flat';
       const dtxt = dlt > 0 ? `▲ ${dlt}` : dlt < 0 ? `▼ ${-dlt}` : 'same';
-      const dtitle = dlt === 0 ? `Same place ${d.modes[mode].other}` : `${Math.abs(dlt)} place${Math.abs(dlt) > 1 ? 's' : ''} ${dlt > 0 ? 'higher' : 'lower'} than ${d.modes[mode].other}`;
+      const dtitle = dlt === 0 ? `Same rank for ${other}` : `${Math.abs(dlt)} place${Math.abs(dlt) > 1 ? 's' : ''} ${dlt > 0 ? 'higher' : 'lower'} than for ${other}`;
       const segs = d.factors.map((f) => {
         const contrib = r.fs[f.key] * f.weight;
         return contrib < 1.5 ? '' : `<span style="flex-grow:${contrib.toFixed(2)};background:var(--${f.key})" title="${f.label}: ${Math.round(r.fs[f.key])}/100"></span>`;
       }).join('') + `<span style="flex-grow:${(100 - r.total).toFixed(2)};background:transparent"></span>`;
-      return `<li class="row${r.iso === state.pinned ? ' pinned' : ''}" data-iso="${r.iso}" tabindex="0" aria-current="${r.iso === shown()}"
+      return `<li class="row${r.rank <= 2 ? ' top' + r.rank : ''}" data-iso="${r.iso}" tabindex="0" aria-current="${r.iso === state.selected}"
         aria-label="${r.rank}. ${r.name}, score ${Math.round(r.total)} out of 100">
         <span class="pos">${r.rank}</span>
         <span class="name">${r.name}</span>
@@ -132,59 +137,64 @@
       </li>`;
     }).join('');
 
-    renderHero(rows, mode);
+    renderHero(rows, product);
     renderDetail();
   }
 
   function theName(c) { return c.article ? `the ${c.name_short || c.name}` : (c.name_short || c.name); }
-  const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
-  const taxWord = (c) => ['US', 'CA'].includes(c.iso) ? 'sales tax' : c.iso === 'JP' ? 'consumption tax' : ['CA', 'AU', 'NZ', 'SG'].includes(c.iso) ? 'GST' : 'VAT';
-  const rateOf = (c) => c.metrics.vat_rate.display.replace(' avg', '').replace(' GST', '');
 
-  // What the data shows: the leader on each factor, with its numbers. No recommendation.
-  function renderHero(rows, mode) {
+  function line(c, fkey, product, r, weak) {
+    const m = c.metrics;
+    const P = state.data.products[product];
+    const tax = c.iso === 'US' ? 'sales tax' : c.iso === 'JP' ? 'consumption tax' : ['CA', 'AU', 'NZ', 'SG'].includes(c.iso) ? 'GST' : 'VAT';
+    const rate = m.vat_rate.display.replace(' avg', '').replace(' GST', '');
+    const rk = (k) => `#${r['rank_' + k]} of 20`;
+    if (weak) {
+      switch (fkey) {
+        case 'size': {
+          const maxHh = Math.max(...state.data.countries.map((x) => x.metrics.household_spend.value));
+          return `small market, households spent ${m.household_spend.display} in 2024, ${nf(m.household_spend.value / maxHh * 100, 0)}% of the US figure`;
+        }
+        case 'tax': return `${rate} ${tax}, due from the first sale`;
+        case 'cost': return `${m[`duty_${product}`].display} duty on UK-made ${P.short}s`;
+        case 'demand': return `bought only ${m.uk_exports.display} of UK goods in 2025`;
+      }
+    }
+    switch (fkey) {
+      case 'size': return `<b>${rk('size')} for market size:</b> households spend ${m.household_spend.display}` + (m.online_share.imputed ? '' : `, ${m.online_share.display} buy online`);
+      case 'tax': return m.reg_threshold.value > 0
+        ? `<b>${rk('tax')} for low tax:</b> ${rate} ${c.iso === 'US' ? 'avg ' : ''}${tax}, no registration until ${m.reg_threshold.display.replace(' per state', '')} a year${c.iso === 'US' ? ' in most states' : ''}`
+        : `<b>${rk('tax')} for low tax:</b> ${rate} ${tax}`;
+      case 'cost': return `<b>${rk('cost')} for low cost:</b> ${m[`duty_${product}`].display} duty on UK-made ${P.short}s, GBP/${c.currency} 12-month volatility ${m.fx_vol.display}`;
+      case 'demand': return `<b>${rk('demand')} for UK demand:</b> bought ${m.uk_exports.display} of UK goods in 2025, ${m.uk_exports_chg.value >= 0 ? 'up' : 'down'} ${nf(Math.abs(m.uk_exports_chg.value), 0)}% on 2024`;
+    }
+    return '';
+  }
+
+  function renderHero(rows, product) {
     const d = state.data;
     const byIso = Object.fromEntries(d.countries.map((c) => [c.iso, c]));
-    const leader = {};
-    d.factors.forEach((f) => { leader[f.key] = [...rows].sort((a, b) => b.fs[f.key] - a.fs[f.key])[0]; });
-    const role = { size: 'is the biggest market', tax: 'scores best on tax', cost: 'scores best on cost to sell', demand: 'is the biggest buyer of UK goods' };
-    const groups = [];
-    d.factors.forEach((f) => {
-      const iso = leader[f.key].iso;
-      const g = groups.find((x) => x.iso === iso);
-      g ? g.keys.push(f.key) : groups.push({ iso, keys: [f.key] });
-    });
-    const list = (xs) => xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`;
-    const runnerUp = (k) => [...rows].sort((a, b) => b.fs[k] - a.fs[k])[1];
-    const near = (k) => { const ru = runnerUp(k); return Math.round(ru.fs[k]) === Math.round(leader[k].fs[k]) ? `, just ahead of ${theName(byIso[ru.iso])}` : ''; };
-    const clause = (g) => {
-      const parts = g.keys.map((k) => role[k] + near(k));
-      const tidy = parts.map((p, i) => (i > 0 && p.startsWith('is ') && parts[i - 1].startsWith('is ') ? p.slice(3) : p));
-      return `${theName(byIso[g.iso])} ${list(tidy)}`;
+    const [a, b, c3, c4] = rows;
+    const A = byIso[a.iso], B = byIso[b.iso];
+    const short = (C) => C.name_short || C.name;
+    $('hero-kicker').textContent = `Recommendation for a UK ${d.products[product].brand} brand`;
+    $('hero-head').textContent = `Launch in ${theName(A)} next, then ${theName(B)}.`;
+    const order = (r) => d.factors.map((f) => f.key).sort((x, y) => r.fs[y] - r.fs[x]);
+    const pick = (r, C) => {
+      const o = order(r);
+      return `<div class="pick"><p class="pick-name">${short(C)} <span>${Math.round(r.total)}</span><small>/100</small></p>
+        <ul><li>${line(C, o[1], product, r)}</li>
+        <li class="watch"><em>Watch:</em> ${line(C, o[3], product, r, true)}</li></ul></div>`;
     };
-    $('hero-kicker').textContent = `What the data shows for a UK fashion brand ${d.modes[mode].kicker}`;
-    $('hero-head').textContent = groups.length === 1 ? `${cap(theName(byIso[groups[0].iso]))} leads on all four factors.` : 'No market leads on all four factors.';
-    $('behind').innerHTML = cap(groups.map(clause).join('; ')) + '.';
-    const fact = (k, C) => {
-      const m = C.metrics;
-      if (k === 'size') return `households spent ${m.household_spend.display} in 2024`;
-      if (k === 'tax') return mode === 'scale' || !(m.reg_threshold.value > 0)
-        ? `${rateOf(C)} ${taxWord(C)}${['US', 'CA'].includes(C.iso) ? ' on average' : ''}, the lowest of the 20`
-        : `${rateOf(C)} ${taxWord(C)}, no registration until ${m.reg_threshold.display.replace(' per state', '')} a year`;
-      if (k === 'cost') return `${m.duty_fashion.display} duty on UK-made T‑shirts, GBP/${C.currency} 12‑month volatility ${m.fx_vol.display}`;
-      return `bought ${m.uk_exports.display} of UK goods in 2025, ${m.uk_exports_chg.value >= 0 ? 'up' : 'down'} ${nf(Math.abs(m.uk_exports_chg.value), 0)}% on 2024`;
+    $('picks').innerHTML = pick(a, A) + pick(b, B);
+    const why = (r, C) => {
+      const f = order(r)[0], m = C.metrics, n = r['rank_' + f];
+      if (f === 'demand') return n === 1 ? `buys the most UK goods (${m.uk_exports.display} in 2025)` : `buys ${m.uk_exports.display} of UK goods a year, #${n} of 20`;
+      if (f === 'size') return n === 1 ? `is the biggest market (households spend ${m.household_spend.display})` : `is the #${n} market by size`;
+      if (f === 'tax') return `scores ${n === 1 ? 'best' : `#${n} of 20`} on tax: ${m.vat_rate.display.replace(' avg', '').replace(' GST', '')} ${C.iso === 'US' ? 'sales tax' : 'VAT'}` + (m.reg_threshold.value > 0 ? ` and no registration until ${m.reg_threshold.display.replace(' per state', '')}` : '');
+      return `is ${n === 1 ? 'the cheapest' : 'among the cheapest'} to sell to: ${m[`duty_${product}`].display} duty on UK-made ${d.products[product].short}s`;
     };
-    $('picks').innerHTML = d.factors.map((f) => {
-      const C = byIso[leader[f.key].iso];
-      return `<div class="lead"><p class="lead-f"><i style="background:var(--${f.key})"></i>${f.label}</p>
-        <p class="lead-c">${C.name_short || C.name} <span>${Math.round(leader[f.key].fs[f.key])}<small>/100</small></span></p>
-        <p class="lead-x">${cap(fact(f.key, C))}</p></div>`;
-    }).join('');
-    const chg = state.fxChg;
-    if (chg.USD !== undefined) {
-      const mv = (cur, sym) => `${sym}${nf(chg[cur + '_rate'], 2)} (${chg[cur] >= 0 ? 'up' : 'down'} ${nf(Math.abs(chg[cur]), 1)}% in 12 months)`;
-      $('fxline').innerHTML = `<b>${state.feed === 'live' ? 'Live' : 'Snapshot'}, ECB ${niceDate(chg.date)}:</b> £1 buys ${mv('USD', 'US$')} and ${mv('EUR', '€')}.`;
-    }
+    $('behind').innerHTML = `${short(A).replace(/^US$/, 'The US')} ${why(a, A)}; ${short(B)} ${why(b, B)}.`;
   }
 
   function tip(m) {
@@ -200,25 +210,22 @@
 
   function renderDetail() {
     const d = state.data;
-    const iso = shown();
-    const r = state.rows.find((x) => x.iso === iso);
-    const c = d.countries.find((x) => x.iso === iso);
+    const r = state.rows.find((x) => x.iso === state.selected);
+    const c = d.countries.find((x) => x.iso === state.selected);
     $('d-name').textContent = c.name;
-    const pinNote = state.pinned === iso ? `<span class="pin-note">Pinned · <button type="button" class="linkbtn" id="unpin">clear</button></span>` : `<span class="pin-hint">${canHover() ? 'Click' : 'Tap'} a country to pin it</span>`;
-    $('d-rank').innerHTML = `${pinNote}<span>Rank ${r.rank} of 20 · ${Math.round(r.total)}/100 overall</span>`;
-    document.querySelectorAll('.row').forEach((el) => { el.setAttribute('aria-current', el.dataset.iso === iso); el.classList.toggle('pinned', el.dataset.iso === state.pinned); });
-    const un = $('unpin'); if (un) un.addEventListener('click', () => { state.pinned = null; renderDetail(); });
+    $('d-rank').innerHTML = `Rank <b>${r.rank}</b> of 20 &nbsp;·&nbsp; score <b>${Math.round(r.total)}</b>`;
+    document.querySelectorAll('.row').forEach((el) => el.setAttribute('aria-current', el.dataset.iso === state.selected));
     $('tiles').innerHTML = d.factors.map((f) => {
-      const facts = factList(c, f.key).map((x) => {
+      const facts = factList(c, f.key, state.product).map((x) => {
         const est = x.m.status === 'estimate' && !x.m.imputed ? `<span class="est" title="From an industry source or derived by us, not an official statistic.">est.</span>` : '';
         const val = x.m.source_url ? `<a href="${x.m.source_url}" target="_blank" rel="noopener" title="${escapeAttr(tip(x.m))}">${x.text}</a>` : `<span title="${escapeAttr(tip(x.m))}">${x.text}</span>`;
-        return `<li${x.note ? ' class="off"' : ''}><span>${x.label}</span><span class="v">${x.note ? `<span class="ns">${x.note}</span>` : ''}${val}${est}</span></li>`;
+        return `<li><span>${x.label}</span><span class="v">${val}${est}</span></li>`;
       }).join('');
       return `<div class="tile" data-f="${f.key}">
-        <div class="tile-top"><span class="tile-name" title="${escapeAttr('Weights: ' + (typeof f.why === 'object' ? f.why[state.mode] : f.why))}"><i style="background:var(--${f.key})"></i>${f.label}</span><span class="tile-rank">#${r['rank_' + f.key]} of 20</span></div>
+        <div class="tile-top"><span class="tile-name" title="${escapeAttr('Weights: ' + f.why)}"><i style="background:var(--${f.key})"></i>${f.label}</span><span class="tile-rank">#${r['rank_' + f.key]} of 20</span></div>
         <div class="tile-score">${Math.round(r.fs[f.key])}<small>/100</small></div>
         <ul class="facts">${facts}</ul>
-        <p class="tile-why">Sources: ${[...new Set(factList(c, f.key).map((x) => x.m.source_short).filter((t) => t && t !== 'source'))].join(', ')}</p>
+        <p class="tile-why">Sources: ${[...new Set(factList(c, f.key, state.product).map((x) => x.m.source_short).filter((t) => t && t !== 'source'))].join(', ')}</p>
       </div>`;
     }).join('');
   }
@@ -245,7 +252,6 @@
       vol[cur] = sd * Math.sqrt(252) * 100;
       chg[cur] = (s[s.length - 1] / s[0] - 1) * 100;
     });
-    state.fxChg = { USD: chg.USD, EUR: chg.EUR, USD_rate: rates.USD, EUR_rate: rates.EUR, date: asOf };
     d.countries.forEach((c) => {
       const cur = c.currency;
       const m = c.metrics.fx_vol;
@@ -300,7 +306,7 @@
       return;
     }
     if (state.feed === 'live') {
-      $('fx-note').textContent = 'Exchange rates are the ECB\'s latest daily rates, fetched live';
+      $('fx-note').textContent = 'Exchange rates are live';
       chip.className = 'chip chip-live'; chip.textContent = `ECB rates, ${niceDate(state.feedInfo.date)} ${state.feedInfo.date.slice(0, 4)}`;
       line.innerHTML = `live from the <a href="${ECB_PAGE}" target="_blank" rel="noopener">ECB</a>, ONS, OECD, Eurostat, World Bank and tax authorities`;
       $('updated-wrap').innerHTML = `updated <time id="updated" datetime="${state.feedInfo.fetched.toISOString()}">${londonTime(state.feedInfo.fetched)}</time> UK time`;
@@ -313,31 +319,28 @@
   }
 
   // ---------- events ----------
-  // Hover (mouse only) previews a country; click or tap pins it until another click or "clear".
-  const canHover = () => window.matchMedia('(hover: hover) and (pointer: fine)').matches;
-  function setPreview(iso) { if (state.preview === iso) return; state.preview = iso; renderDetail(); }
+  function select(iso, pin) {
+    if (!iso || iso === state.selected && !pin) return;
+    state.selected = iso;
+    if (pin !== undefined) state.pinned = pin;
+    renderDetail();
+  }
 
   function bind() {
     document.querySelectorAll('.toggle button').forEach((b) => b.addEventListener('click', () => {
-      state.mode = b.dataset.mode;
+      state.product = b.dataset.product;
       document.querySelectorAll('.toggle button').forEach((x) => x.setAttribute('aria-checked', x === b));
       render();
     }));
     const ol = $('ranking');
-    ol.addEventListener('mouseover', (e) => { if (!canHover()) return; const li = e.target.closest('.row'); if (li) setPreview(li.dataset.iso); });
-    ol.addEventListener('mouseleave', () => setPreview(null));
+    ol.addEventListener('mouseover', (e) => { const li = e.target.closest('.row'); if (li) select(li.dataset.iso); });
+    ol.addEventListener('mouseleave', () => { if (!state.pinned) select(state.rows[0].iso); });
     ol.addEventListener('click', (e) => {
       const li = e.target.closest('.row'); if (!li) return;
-      state.pinned = li.dataset.iso; state.preview = null; renderDetail();
+      select(li.dataset.iso, true);
       if (window.matchMedia('(max-width: 1100px)').matches) $('detail').scrollIntoView({ behavior: 'smooth', block: 'start' });
     });
-    ol.addEventListener('keydown', (e) => {
-      if (e.key !== 'Enter' && e.key !== ' ') return;
-      const li = e.target.closest('.row'); if (!li) return;
-      e.preventDefault(); state.pinned = li.dataset.iso; renderDetail();
-    });
-    ol.addEventListener('focusin', (e) => { const li = e.target.closest('.row'); if (li && canHover()) setPreview(li.dataset.iso); });
-    ol.addEventListener('focusout', () => setPreview(null));
+    ol.addEventListener('focusin', (e) => { const li = e.target.closest('.row'); if (li) select(li.dataset.iso, true); });
     $('refresh').addEventListener('click', loadFeed);
   }
 

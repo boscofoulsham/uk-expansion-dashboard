@@ -29,36 +29,35 @@
       </p>
     </div>
     <div class="toggle-wrap">
-      <div class="toggle" role="radiogroup" aria-label="Seller size">
-        <button type="button" role="radio" aria-checked="true" data-mode="start">Starting out</button>
-        <button type="button" role="radio" aria-checked="false" data-mode="scale">At scale</button>
+      <div class="toggle" role="radiogroup" aria-label="Product type">
+        <button type="button" role="radio" aria-checked="true" data-product="fashion">Fashion</button>
+        <button type="button" role="radio" aria-checked="false" data-product="electronics">Electronics</button>
       </div>
-      <p id="toggle-note" class="toggle-note">Selling under £25k a year in each market</p>
+      <p id="toggle-note" class="toggle-note">Duty on a £75 parcel of cotton T-shirts, HS 6109.10</p>
     </div>
   </header>
 
   <main class="grid">
-    <article class="hero" aria-live="polite">
-      <div class="hero-text">
-        <p class="hero-kicker" id="hero-kicker">What the data shows</p>
+    <section class="left">
+      <article class="hero" aria-live="polite">
+        <p class="hero-kicker" id="hero-kicker">Recommendation for a UK fashion brand</p>
         <h2 class="hero-head" id="hero-head">Calculating</h2>
         <p class="behind" id="behind"></p>
-        <p class="fxline" id="fxline"></p>
-      </div>
-      <div class="leads" id="picks"></div>
-    </article>
+        <div class="picks" id="picks"></div>
+      </article>
 
-    <article class="detail" id="detail" aria-live="polite">
-      <div class="detail-head">
-        <h3 id="d-name">Country</h3>
-        <p id="d-rank" class="d-rank"></p>
-      </div>
-      <div class="tiles" id="tiles"></div>
-    </article>
+      <article class="detail" id="detail" aria-live="polite">
+        <div class="detail-head">
+          <h3 id="d-name">Country</h3>
+          <p id="d-rank" class="d-rank"></p>
+        </div>
+        <div class="tiles" id="tiles"></div>
+      </article>
+    </section>
 
     <section class="right" aria-labelledby="rank-title">
       <div class="rank-head">
-        <h2 id="rank-title">All 20, scored 0 to 100</h2>
+        <h2 id="rank-title">20 markets, ranked</h2>
         <ul class="legend" id="legend"></ul>
       </div>
       <ol class="ranking" id="ranking"></ol>
@@ -66,7 +65,7 @@
   </main>
 
   <footer class="foot">
-    <p id="method-line" class="method"><span id="fx-note">Exchange rates are the ECB's latest daily rates, fetched live</span>; all other data was collected on 8 Dec 2026. Four factors, each scored 0 to 100 across the 20 markets, weighted equally. Duties are for a £75 parcel of UK-made cotton T-shirts. "est." marks an industry or derived figure; missing figures score at the median. Hover or tap any number for its source.</p>
+    <p id="method-line" class="method"><span id="fx-note">Exchange rates are live</span>; all other data was collected on 8 Dec 2026. Four factors, each scored 0 to 100 across the 20 markets, weighted equally. Duties are for a £75 parcel of UK-origin goods. "est." marks an industry or derived figure; missing figures score at the median. Hover or tap any number for its source.</p>
     <p class="credit">Built by my AI agents on the <a href="https://github.com/boscofoulsham">memory system and eval loop I open-sourced</a>.</p>
   </footer>
 </div>
