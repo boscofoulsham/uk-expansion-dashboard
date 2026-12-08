@@ -78,20 +78,20 @@
     const out = [];
     const add = (label, key, text) => { if (m[key]) out.push({ label, m: m[key], text: text ?? (m[key].imputed ? 'No data' : m[key].display) }); };
     if (fkey === 'size') {
-      add(`Adults buying online${m.online_share.imputed ? '' : ', ' + m.online_share.as_of}`, 'online_share');
-      add('Household spend, 2024', 'household_spend');
-      add(`Buy from foreign sellers${m.cross_border.imputed ? '' : ', ' + m.cross_border.as_of}`, 'cross_border');
+      add(`Buy online${m.online_share.imputed ? '' : ', ' + m.online_share.as_of}`, 'online_share');
+      add('Consumer spend, 2024', 'household_spend');
+      add(`Foreign sellers${m.cross_border.imputed ? '' : ', ' + m.cross_border.as_of}`, 'cross_border');
     } else if (fkey === 'tax') {
-      add('VAT or GST', 'vat_rate');
+      add(c.iso === 'US' ? 'Sales tax' : 'VAT or GST', 'vat_rate');
       add('Register from', 'reg_threshold');
     } else if (fkey === 'cost') {
       add(`Duty, UK-made`, `duty_${product}`);
-      add('Duty, not UK origin', `duty_mfn_${product}`);
-      add(`GBP/${c.currency} volatility, 12 months`, 'fx_vol');
+      add('Duty, other origin', `duty_mfn_${product}`);
+      add(`GBP/${c.currency} volatility`, 'fx_vol');
       add(`Paid by card${m.card_share.imputed ? '' : ', 2025'}`, 'card_share');
       add('Local method', 'payments');
     } else if (fkey === 'demand') {
-      add('UK goods exports, 2025', 'uk_exports');
+      add('UK exports, 2025', 'uk_exports');
       add('Change on 2024', 'uk_exports_chg');
       add('Per resident, 2025', 'uk_exports_pc');
     }
@@ -113,7 +113,7 @@
     $('toggle-note').textContent = `Duties for ${d.products[product].example}`;
 
     // legend
-    $('legend').innerHTML = d.factors.map((f) => `<li><i style="background:var(--${f.key})"></i>${f.label}</li>`).join('') +
+    $('legend').innerHTML = d.factors.map((f) => `<li><i style="background:var(--${f.key})"></i>${f.legend || f.label}</li>`).join('') +
       `<li class="legend-chip">▲▼ vs ${other}</li>`;
 
     // ranking rows
@@ -158,7 +158,7 @@
       }
       case 'tax':
         if (weak) return m.reg_threshold.value > 0 ? `${rate} ${tax}` : `${rate} ${tax}, due from the first sale`;
-        return m.reg_threshold.value > 0 ? `${rate} ${tax} and no registration until ${m.reg_threshold.phrase} of sales` : `${rate} ${tax}`;
+        return m.reg_threshold.value > 0 ? `${rate} ${tax} and no registration until ${m.reg_threshold.phrase} of sales${c.iso === 'US' ? ' in a state' : ''}` : `${rate} ${tax}`;
       case 'cost':
         if (weak) return `${m[`duty_${product}`].display} duty on UK-made ${P.short}s`;
         return `${m[`duty_${product}`].display} duty on UK-made ${P.short}s and GBP/${c.currency} volatility of ${m.fx_vol.display} a year`;
@@ -299,14 +299,12 @@
     }
     if (state.feed === 'live') {
       chip.className = 'chip chip-live'; chip.textContent = `Live ECB rates, ${niceDate(state.feedInfo.date)}`;
-      line.innerHTML = `Exchange rates live from the <a href="${ECB_PAGE}" target="_blank" rel="noopener">ECB</a>; other data from ONS, OECD, Eurostat, World Bank and tax and customs authorities`;
-      $('updated').textContent = londonTime(state.feedInfo.fetched);
-      $('updated').setAttribute('datetime', state.feedInfo.fetched.toISOString());
+      line.innerHTML = `Exchange rates live from the <a href="${ECB_PAGE}" target="_blank" rel="noopener">ECB</a>; other data from ONS, OECD, Eurostat, World Bank and tax authorities`;
+      $('updated-wrap').innerHTML = `updated <time id="updated" datetime="${state.feedInfo.fetched.toISOString()}">${londonTime(state.feedInfo.fetched)}</time> UK time`;
     } else {
-      chip.className = 'chip chip-snap'; chip.textContent = `Live feed offline, using ${niceDate(state.feedInfo.date)} snapshot`;
-      line.innerHTML = `Exchange rates from the last <a href="${ECB_PAGE}" target="_blank" rel="noopener">ECB</a> snapshot; other data from ONS, OECD, Eurostat, World Bank and tax and customs authorities`;
-      $('updated').textContent = state.data.fx.snapshot.time_label;
-      $('updated').setAttribute('datetime', state.data.generated_at);
+      chip.className = 'chip chip-snap'; chip.textContent = 'Live feed offline';
+      line.innerHTML = `Exchange rates from the last <a href="${ECB_PAGE}" target="_blank" rel="noopener">ECB</a> snapshot; other data from ONS, OECD, Eurostat, World Bank and tax authorities`;
+      $('updated-wrap').textContent = `rates as of ${state.data.fx.snapshot.time_label}`;
     }
   }
 
@@ -339,7 +337,7 @@
   // Keep the one-screen layout on shorter laptop windows by scaling the page, rather than clipping or scrolling.
   function fitToScreen() {
     const page = document.querySelector('.page');
-    const desktop = window.matchMedia('(min-width: 1101px) and (min-height: 675px)').matches;
+    const desktop = window.matchMedia('(min-width: 1101px) and (min-height: 720px)').matches;
     const z = desktop ? Math.min(1, window.innerHeight / 900) : 1;
     page.style.zoom = z === 1 ? '' : String(z);
     page.style.height = desktop && z < 1 ? `${window.innerHeight / z}px` : '';
