@@ -49,7 +49,10 @@ async def main():
         overflow = await pg.evaluate("""[...document.querySelectorAll('.tile')].filter(t => t.scrollHeight > t.clientHeight + 1).length""")
         check('desktop: no tile content overflowing', overflow == 0, str(overflow))
         heroes = await pg.inner_text('#hero-head')
-        check('hero: one recommendation sentence', re.fullmatch(r'Launch in .+ next, then .+\.', heroes), heroes)
+        behind = await pg.inner_text('#behind')
+        check('hero: states what the data shows, no recommendation', 'Launch' not in heroes + behind and 'leads' in heroes, heroes)
+        leads = await pg.locator('.lead').count()
+        check('hero: one leader per factor', leads == 4, str(leads))
 
         # 2. hover shows the right numbers for every country
         bad = []
@@ -68,16 +71,26 @@ async def main():
         links = await pg.evaluate("[...document.querySelectorAll('#tiles a')].map(a => a.href)")
         check('hover: every source link is http(s)', links and all(l.startswith('http') for l in links), f'{len(links)} links')
 
-        # 3. toggle changes duties and ranking
-        f_order = await pg.evaluate("[...document.querySelectorAll('.row')].map(r => r.dataset.iso)")
-        await pg.click('button[data-product="electronics"]')
+        # 3. pinning: click pins, hovering elsewhere only previews, leaving returns to the pin
+        await pg.click('.row[data-iso="IE"]')
+        await pg.hover('.row[data-iso="JP"]')
+        prev = await pg.inner_text('#d-name')
+        await pg.mouse.move(5, 5)
+        after = await pg.inner_text('#d-name')
+        check('pin: hover previews another country', prev == 'Japan', prev)
+        check('pin: leaving the list returns to the pinned country', after == 'Ireland', after)
+
+        # 4. toggle changes the ranking and keeps the pin
+        s_order = await pg.evaluate("[...document.querySelectorAll('.row')].map(r => r.dataset.iso)")
+        await pg.click('button[data-mode="scale"]')
+        await pg.mouse.move(5, 5)
         e_order = await pg.evaluate("[...document.querySelectorAll('.row')].map(r => r.dataset.iso)")
-        check('toggle: ranking changes', f_order != e_order, f'{f_order[:6]} vs {e_order[:6]}')
-        await pg.hover('.row[data-iso="US"]')
-        us = await pg.inner_text('#tiles')
-        check('toggle: US duty switches to electronics rate', by_iso['US']['metrics']['duty_electronics']['display'] in us and 'headphone' in (await pg.inner_text('#toggle-note')), '')
-        checked = await pg.get_attribute('button[data-product="electronics"]', 'aria-checked')
+        check('toggle: ranking changes between starting out and at scale', s_order != e_order, f'{s_order[:5]} vs {e_order[:5]}')
+        check('toggle: pinned country survives the toggle', (await pg.inner_text('#d-name')) == 'Ireland', '')
+        checked = await pg.get_attribute('button[data-mode="scale"]', 'aria-checked')
         check('toggle: pill state updates', checked == 'true', checked)
+        await pg.click('#unpin')
+        check('pin: clear returns to the top-scored market', (await pg.inner_text('#d-name')) == 'United States', await pg.inner_text('#d-name'))
         await ctx.close()
 
         # 4. offline fallback
@@ -97,7 +110,8 @@ async def main():
         check('phone: no horizontal scroll at 390px', dims['sw'] <= 390, str(dims))
         check('phone: no console errors', not errors, '; '.join(errors))
         await pg.tap('.row[data-iso="DE"]')
-        check('phone: tap selects a country', (await pg.inner_text('#d-name')) == 'Germany', '')
+        await pg.mouse.wheel(0, -2000); await pg.wait_for_timeout(600)
+        check('phone: tapped country stays shown after scrolling', (await pg.inner_text('#d-name')) == 'Germany', await pg.inner_text('#d-name'))
         await ctx.close()
         await b.close()
 

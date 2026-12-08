@@ -1,6 +1,8 @@
 # Where should a UK brand sell next?
 
-A one-screen dashboard that ranks 20 e-commerce markets for a UK direct-to-consumer brand and ends in one recommendation. Exchange rates load live from the European Central Bank each time the page opens. Every other number is a dated snapshot with its source one hover away.
+A one-screen dashboard comparing 20 e-commerce markets for a UK direct-to-consumer brand on four factors: market size, tax, cost to sell and demand for UK goods. Exchange rates load live from the European Central Bank each time the page opens. Every other number is a dated snapshot with its source one hover away.
+
+It shows the data and doesn't make a recommendation. The headline finding is that no market leads on all four factors.
 
 **Live:** https://boscofoulsham.github.io/uk-expansion-dashboard/
 
@@ -8,10 +10,10 @@ A one-screen dashboard that ranks 20 e-commerce markets for a UK direct-to-consu
 
 ## What it shows
 
-- **The answer:** the black card names the two markets to launch in next and why, with the numbers behind each, and the main risk to watch.
-- **The ranking:** each bar is split into the four factors, so you can see why a market sits where it does. The arrows show how far a market moves when you switch product type.
-- **The breakdown:** hover or tap any country to see every input, its year and a link to its source. "est." marks an industry or derived figure, and "median" marks a missing figure scored at the median.
-- **One toggle:** fashion (a cotton T-shirt, HS 6109.10) or electronics (wireless headphones, HS 8518.30). It changes the duty each market charges and so the ranking.
+- **What the data shows:** the black card names the market that leads on each factor, with the numbers behind it, and how far the pound has moved against the dollar and the euro over 12 months, live.
+- **The breakdown:** hover over any country to preview every input, its year and a link to its source; click or tap to pin it. "est." marks an industry or derived figure, and "median" marks a missing figure scored at the median.
+- **The comparison:** all 20 markets scored 0 to 100, with each bar split into the four factors. The arrows show how far a market moves when you switch the toggle.
+- **One toggle: starting out or at scale.** Starting out means selling under £25k a year in a market, where registration thresholds give you room before you must register for tax. At scale means selling £1m+ a year, where you register almost everywhere, so only the tax rate counts.
 
 ## Method
 
@@ -20,8 +22,8 @@ Four factors, each scored 0 to 100 across the 20 markets (min-max), weighted equ
 | Factor | Inputs (weight within factor) | Source |
 |---|---|---|
 | Market size | Online buying power: household spending × share of adults who bought online in the last 12 months, log scale (75%). Share of recent online buyers who bought from sellers abroad (25%) | World Bank (2024); Eurostat isoc_ec_ib20 (2025), OECD ICT usage (US 2023, Canada 2022, Japan and Korea 2025), IMDA (Singapore 2024); Eurostat isoc_ec_ibos (2023) |
-| Low tax burden | Standard VAT or GST rate, lower is better (50%). Sales a UK seller can make before it must register, log scale (50%) | European Commission, national tax authorities, Tax Foundation (US average sales tax) |
-| Low cost to sell | Duty payable on a £75 parcel of UK-origin goods, including the EU's flat €3 per item duty on low-value parcels and extra US tariffs (40%). 12-month GBP volatility from daily ECB rates, live (30%). Share of online spend paid by card (30%) | National tariff schedules and customs authorities; ECB; Worldpay Global Payments Report 2026 |
+| Low tax burden | Standard VAT or GST rate, lower is better (50%, or 100% at scale). Sales a UK seller can make before it must register, log scale (50% when starting out, not scored at scale) | European Commission, national tax authorities, Tax Foundation (US average sales tax), CRA and Statistics Canada (Canadian average combined sales tax) |
+| Low cost to sell | Duty payable on a £75 parcel of UK-made cotton T-shirts (HS 6109.10), including the EU's flat €3 per item duty on low-value parcels and extra US tariffs (40%). 12-month GBP volatility from daily ECB rates, live (30%). Share of online spend paid by card (30%) | National tariff schedules and customs authorities; ECB; Worldpay Global Payments Report 2026 |
 | UK demand | UK goods exports to the market in 2025, excluding precious metals, log scale | ONS, trade in goods country-by-commodity exports |
 
 Assumptions you should know:
@@ -29,7 +31,7 @@ Assumptions you should know:
 - Duties assume the goods meet UK rules of origin. Each breakdown also shows the rate a brand pays if it doesn't (for example, if it manufactures in Asia).
 - Australia and New Zealand publish no comparable official figure for the share of adults who buy online, and Austria is not covered by the payments report. These are scored at the median of the other markets and labelled.
 - UK exports to the Netherlands and Belgium include goods passing through Rotterdam and Antwerp, so they overstate local demand.
-- Sales tax in the US varies by state; the dashboard uses the average combined state and local rate.
+- Sales tax in the US and Canada varies by state or province. The dashboard uses the average combined rate: Tax Foundation's state and local average for the US, and federal plus provincial rates weighted by population for Canada (12.3%).
 
 ## How it was built
 
@@ -38,8 +40,8 @@ Built in one evening by AI agents working from my [shared memory system](https:/
 1. **Collect.** Four agents ran in parallel, one per factor, each required to give a source URL for every number. Official sources came first: ECB, Eurostat, OECD, World Bank, ONS, customs authorities and tax authorities.
 2. **Verify data.** Separate agents that never saw the collection re-checked all 300 shown numbers against their sources and recomputed every score and rank from the published method. 289 verified first time. 10 were corrected: nine rounding slips and one wrong duty rate, Korea's rate on headphones, which is 0% under the WTO IT Agreement, not 8%. The corrected values were then re-checked. One figure couldn't be confirmed at a primary source and is labelled "est.". Recomputed ranks match the page exactly for both product types.
 3. **Design.** Screenshots at 1440 by 900 and 390 by 844 pixels were scored by a fresh agent each round against a rubric: the 10-second test, hierarchy, clipping and contrast. Seven rounds took it from 8/8/9/6/7 to 8/8/9/7/7. Every text colour pair measures at least 5.6:1 contrast, above the WCAG AA minimum of 4.5:1. A script checks all 20 markets in both modes at six screen sizes for clipped or cut-off text.
-4. **Function.** 20 Playwright tests in [`tests/test_dashboard.py`](tests/test_dashboard.py) cover console errors, the live feed and its offline fallback, the hover numbers for all 20 markets, the toggle, and no scrolling at 1440 by 900 or on a phone. All pass.
-5. **Copy.** A fresh agent checked each round for British English, no dashes, plain wording and a number behind every claim. It caught one real error, "lightest tax" for Switzerland when Canada's 5% GST is lower, which is now fixed.
+4. **Function.** 24 Playwright tests in [`tests/test_dashboard.py`](tests/test_dashboard.py) cover console errors, the live feed and its offline fallback, the numbers for all 20 markets, pinning a country, the toggle, and no scrolling at 1440 by 900 or on a phone. All pass.
+5. **Copy.** A fresh agent checked each round for British English, no dashes, plain wording and a number behind every claim. A later check found that Canada's 5% GST understated its tax next to the US combined average; Canada now uses its combined federal and provincial average of 12.3%.
 
 ## Quick start
 
