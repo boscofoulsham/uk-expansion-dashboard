@@ -1,1 +1,73 @@
-<!doctype html><title>UK expansion dashboard</title><p>Building.</p>
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Where should a UK brand sell next?</title>
+<meta name="description" content="A live, one-screen ranking of 20 e-commerce markets for a UK direct-to-consumer brand: market size, tax, cost to sell and demand for UK goods.">
+<meta property="og:title" content="Where should a UK brand sell next?">
+<meta property="og:description" content="20 e-commerce markets ranked on size, tax, cost to sell and demand for UK goods, with live ECB exchange rates.">
+<meta property="og:image" content="https://boscofoulsham.github.io/uk-expansion-dashboard/screenshot.png">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%227%22 fill=%22%23121212%22/%3E%3Crect x=%227%22 y=%2218%22 width=%224%22 height=%228%22 fill=%22%232f6bd8%22/%3E%3Crect x=%2214%22 y=%2212%22 width=%224%22 height=%2214%22 fill=%22%23d9930b%22/%3E%3Crect x=%2221%22 y=%226%22 width=%224%22 height=%2220%22 fill=%22%2316875a%22/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,400;6..72,500;6..72,600&family=Hanken+Grotesk:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="page">
+  <header class="top">
+    <div class="titles">
+      <h1>Where should a UK brand sell next?</h1>
+      <p class="sub">
+        <span id="feed-chip" class="chip chip-wait">Loading rates</span>
+        <span id="feed-line">Live from ECB reference rates, ONS, OECD, Eurostat and national tax authorities</span>
+        <span class="sep" aria-hidden="true">·</span>
+        <span>updated <time id="updated">--:--</time></span>
+        <span class="sep" aria-hidden="true">·</span>
+        <button id="refresh" class="linkbtn" type="button">refresh</button>
+      </p>
+    </div>
+    <div class="toggle-wrap">
+      <div class="toggle" role="radiogroup" aria-label="Product type">
+        <button type="button" role="radio" aria-checked="true" data-product="fashion">Fashion</button>
+        <button type="button" role="radio" aria-checked="false" data-product="electronics">Electronics</button>
+      </div>
+      <p id="toggle-note" class="toggle-note">Duties for a cotton T-shirt, HS 6109.10</p>
+    </div>
+  </header>
+
+  <main class="grid">
+    <section class="left">
+      <article class="hero" aria-live="polite">
+        <p class="hero-kicker" id="hero-kicker">Recommendation for a UK fashion brand</p>
+        <h2 class="hero-head" id="hero-head">Working it out</h2>
+        <ul class="hero-why" id="hero-why"></ul>
+      </article>
+
+      <article class="detail" id="detail" aria-live="polite">
+        <div class="detail-head">
+          <h3 id="d-name">Country</h3>
+          <p id="d-rank" class="d-rank"></p>
+        </div>
+        <div class="tiles" id="tiles"></div>
+      </article>
+    </section>
+
+    <section class="right" aria-labelledby="rank-title">
+      <div class="rank-head">
+        <h2 id="rank-title">20 markets, ranked</h2>
+        <ul class="legend" id="legend"></ul>
+      </div>
+      <ol class="ranking" id="ranking"></ol>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <p id="method-line" class="method">Each factor is scored 0 to 100 across the 20 markets and weighted equally. Duties assume goods meet UK rules of origin. Hover or tap a country for every number and its source.</p>
+    <p class="credit">Built by my AI agents on the <a href="https://github.com/boscofoulsham">memory system and eval loop I open sourced</a>.</p>
+  </footer>
+</div>
+<script src="app.js" defer></script>
+</body>
+</html>
