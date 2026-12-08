@@ -82,7 +82,8 @@ async def main():
         # 4. offline fallback
         ctx, pg, errors = await new_page(b, {'width': 1440, 'height': 900}, block_feed=True)
         chip = await pg.inner_text('#feed-chip')
-        check('offline: falls back to snapshot', 'snapshot' in chip, chip)
+        asof = await pg.inner_text('#updated-wrap')
+        check('offline: falls back to the ECB snapshot and says so', 'offline' in chip and asof.startswith('rates as of'), f'{chip} | {asof}')
         rows = await pg.locator('.row').count()
         check('offline: ranking still renders', rows == 20, str(rows))
         real_errors = [e for e in errors if 'frankfurter' not in e and 'ERR_FAILED' not in e]
