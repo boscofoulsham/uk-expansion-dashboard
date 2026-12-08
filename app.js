@@ -80,20 +80,20 @@
     if (fkey === 'size') {
       add(`Adults buying online${m.online_share.imputed ? '' : ', ' + m.online_share.as_of}`, 'online_share');
       add('Household spend, 2024', 'household_spend');
-      add(`Buy from abroad${m.cross_border.imputed ? '' : ', ' + m.cross_border.as_of}`, 'cross_border');
+      add(`Use foreign sellers${m.cross_border.imputed ? '' : ', ' + m.cross_border.as_of}`, 'cross_border');
     } else if (fkey === 'tax') {
       add(c.iso === 'US' ? 'Sales tax' : 'VAT or GST', 'vat_rate');
       add('Register from', 'reg_threshold');
     } else if (fkey === 'cost') {
       add(`Duty, UK-made`, `duty_${product}`);
-      add('Duty, other origin', `duty_mfn_${product}`);
+      add('Normal (MFN) duty rate', `duty_mfn_${product}`);
       add(`GBP/${c.currency} volatility, 12 months`, 'fx_vol');
       add(`Online spend by card${m.card_share.imputed ? '' : ', 2025'}`, 'card_share');
       add('Local payment method', 'payments');
     } else if (fkey === 'demand') {
       add('UK exports, 2025', 'uk_exports');
       add('Change on 2024', 'uk_exports_chg');
-      add('UK exports per resident', 'uk_exports_pc');
+      add('UK exports per resident, 2025', 'uk_exports_pc');
     }
     return out;
   }
@@ -114,7 +114,7 @@
 
     // legend
     $('legend').innerHTML = d.factors.map((f) => `<li><i style="background:var(--${f.key})"></i>${f.legend || f.label}</li>`).join('') +
-      `<li class="legend-chip">▲▼ rank vs ${other}</li>`;
+      `<li class="legend-chip">▲▼ places vs ${other}</li>`;
 
     // ranking rows
     const ol = $('ranking');
@@ -125,7 +125,7 @@
       const dtitle = dlt === 0 ? `Same rank for ${other}` : `${Math.abs(dlt)} place${Math.abs(dlt) > 1 ? 's' : ''} ${dlt > 0 ? 'higher' : 'lower'} than for ${other}`;
       const segs = d.factors.map((f) => {
         const contrib = r.fs[f.key] * f.weight;
-        return `<span style="flex-grow:${contrib.toFixed(2)};background:var(--${f.key})" title="${f.label}: ${Math.round(r.fs[f.key])}/100"></span>`;
+        return contrib < 1 ? '' : `<span style="flex-grow:${contrib.toFixed(2)};background:var(--${f.key})" title="${f.label}: ${Math.round(r.fs[f.key])}/100"></span>`;
       }).join('') + `<span style="flex-grow:${(100 - r.total).toFixed(2)};background:transparent"></span>`;
       return `<li class="row${r.rank <= 2 ? ' top' + r.rank : ''}" data-iso="${r.iso}" tabindex="0" aria-current="${r.iso === state.selected}"
         aria-label="${r.rank}. ${r.name}, score ${Math.round(r.total)} out of 100">
@@ -153,7 +153,7 @@
       switch (fkey) {
         case 'size': {
           const maxHh = Math.max(...state.data.countries.map((x) => x.metrics.household_spend.value));
-          return `small market, households spend ${m.household_spend.display}, ${nf(m.household_spend.value / maxHh * 100, 0)}% of the US`;
+          return `small market, households spend ${m.household_spend.display}, ${nf(m.household_spend.value / maxHh * 100, 0)}% of US household spend`;
         }
         case 'tax': return `${rate} ${tax}, due from the first sale`;
         case 'cost': return `${m[`duty_${product}`].display} duty on UK-made ${P.short}s`;
@@ -161,12 +161,12 @@
       }
     }
     switch (fkey) {
-      case 'size': return `<b>${rk('size')} market size:</b> households spend ${m.household_spend.display}` + (m.online_share.imputed ? '' : `, ${m.online_share.display} buy online`);
+      case 'size': return `<b>${rk('size')} for market size:</b> households spend ${m.household_spend.display}` + (m.online_share.imputed ? '' : `, ${m.online_share.display} buy online`);
       case 'tax': return m.reg_threshold.value > 0
-        ? `<b>${rk('tax')} on tax:</b> ${rate} ${tax}, no registration until ${m.reg_threshold.phrase}${c.iso === 'US' ? ' in most states' : ''}`
-        : `<b>${rk('tax')} on tax:</b> ${rate} ${tax}`;
-      case 'cost': return `<b>${rk('cost')} on cost:</b> ${m[`duty_${product}`].display} duty on UK-made ${P.short}s, GBP/${c.currency} volatility ${m.fx_vol.display}`;
-      case 'demand': return `<b>${rk('demand')} for UK demand:</b> bought ${m.uk_exports.display} of UK goods in 2025 (${m.uk_exports_chg.display})`;
+        ? `<b>${rk('tax')} for low tax:</b> ${rate} ${tax}, no registration until ${m.reg_threshold.display.replace(' per state', '')}${c.iso === 'US' ? ' in most states' : ''}`
+        : `<b>${rk('tax')} for low tax:</b> ${rate} ${tax}`;
+      case 'cost': return `<b>${rk('cost')} for low cost:</b> ${m[`duty_${product}`].display} duty on UK-made ${P.short}s, GBP/${c.currency} volatility ${m.fx_vol.display} a year`;
+      case 'demand': return `<b>${rk('demand')} for UK demand:</b> bought ${m.uk_exports.display} of UK goods in 2025, ${m.uk_exports_chg.value >= 0 ? 'up' : 'down'} ${nf(Math.abs(m.uk_exports_chg.value), 0)}% on 2024`;
     }
     return '';
   }
@@ -183,11 +183,18 @@
     const pick = (r, C) => {
       const o = order(r);
       return `<div class="pick"><p class="pick-name">${short(C)} <span>${Math.round(r.total)}</span><small>/100</small></p>
-        <ul><li>${line(C, o[0], product, r)}</li><li>${line(C, o[1], product, r)}</li>
+        <ul><li>${line(C, o[1], product, r)}</li>
         <li class="watch"><em>Watch:</em> ${line(C, o[3], product, r, true)}</li></ul></div>`;
     };
     $('picks').innerHTML = pick(a, A) + pick(b, B);
-    $('behind').innerHTML = `Close behind: ${short(byIso[c3.iso])} on ${Math.round(c3.total)} (${Math.round(b.total) - Math.round(c3.total)} back), ${short(byIso[c4.iso])} on ${Math.round(c4.total)} (${Math.round(b.total) - Math.round(c4.total)} back).`;
+    const why = (r, C) => {
+      const f = order(r)[0], m = C.metrics, n = r['rank_' + f];
+      if (f === 'demand') return n === 1 ? `buys the most UK goods (${m.uk_exports.display} in 2025)` : `buys ${m.uk_exports.display} of UK goods a year, #${n} of 20`;
+      if (f === 'size') return n === 1 ? `is the biggest market (households spend ${m.household_spend.display})` : `is the #${n} market by size`;
+      if (f === 'tax') return `has ${n === 1 ? 'the lightest' : 'light'} tax: ${m.vat_rate.display.replace(' avg', '').replace(' GST', '')} ${C.iso === 'US' ? 'sales tax' : 'VAT'}` + (m.reg_threshold.value > 0 ? ` and no registration until ${m.reg_threshold.display.replace(' per state', '')}` : '');
+      return `is ${n === 1 ? 'the cheapest' : 'among the cheapest'} to sell to: ${m[`duty_${product}`].display} duty on UK-made ${d.products[product].short}s`;
+    };
+    $('behind').innerHTML = `${short(A).replace(/^US$/, 'The US')} ${why(a, A)}; ${short(B)} ${why(b, B)}.`;
   }
 
   function tip(m) {
@@ -300,11 +307,11 @@
     }
     if (state.feed === 'live') {
       chip.className = 'chip chip-live'; chip.textContent = `ECB rates, ${niceDate(state.feedInfo.date)} ${state.feedInfo.date.slice(0, 4)}`;
-      line.innerHTML = `live from the <a href="${ECB_PAGE}" target="_blank" rel="noopener">ECB</a> (exchange rates), ONS, OECD, Eurostat, World Bank and tax authorities`;
+      line.innerHTML = `FX live from the <a href="${ECB_PAGE}" target="_blank" rel="noopener">ECB</a>; other data from ONS, OECD, Eurostat, World Bank and tax authorities, 8 Dec 2026`;
       $('updated-wrap').innerHTML = `updated <time id="updated" datetime="${state.feedInfo.fetched.toISOString()}">${londonTime(state.feedInfo.fetched)}</time> UK time`;
     } else {
       chip.className = 'chip chip-snap'; chip.textContent = 'Live feed offline';
-      line.innerHTML = `Exchange rates from the last <a href="${ECB_PAGE}" target="_blank" rel="noopener">ECB</a> snapshot; other data from ONS, OECD, Eurostat, World Bank and tax authorities`;
+      line.innerHTML = `FX from the last <a href="${ECB_PAGE}" target="_blank" rel="noopener">ECB</a> snapshot; other data from ONS, OECD, Eurostat, World Bank and tax authorities, 8 Dec 2026`;
       $('updated-wrap').textContent = `rates as of ${state.data.fx.snapshot.time_label}`;
     }
   }
