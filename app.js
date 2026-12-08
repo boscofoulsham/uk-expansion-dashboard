@@ -86,7 +86,7 @@
       add('Register above', 'reg_threshold');
     } else if (fkey === 'cost') {
       add(`Duty, UK-made goods`, `duty_${product}`);
-      add('Normal rate (MFN)', `duty_mfn_${product}`);
+      add('Base rate (MFN)', `duty_mfn_${product}`);
       add(`GBP/${c.currency} volatility, 12 months`, 'fx_vol');
       add(`Online spend by card${m.card_share.imputed ? '' : ', 2025'}`, 'card_share');
       add('Local payment method', 'payments');
@@ -125,7 +125,7 @@
       const dtitle = dlt === 0 ? `Same rank for ${other}` : `${Math.abs(dlt)} place${Math.abs(dlt) > 1 ? 's' : ''} ${dlt > 0 ? 'higher' : 'lower'} than for ${other}`;
       const segs = d.factors.map((f) => {
         const contrib = r.fs[f.key] * f.weight;
-        return contrib < 1 ? '' : `<span style="flex-grow:${contrib.toFixed(2)};background:var(--${f.key})" title="${f.label}: ${Math.round(r.fs[f.key])}/100"></span>`;
+        return contrib < 1.5 ? '' : `<span style="flex-grow:${contrib.toFixed(2)};background:var(--${f.key})" title="${f.label}: ${Math.round(r.fs[f.key])}/100"></span>`;
       }).join('') + `<span style="flex-grow:${(100 - r.total).toFixed(2)};background:transparent"></span>`;
       return `<li class="row${r.rank <= 2 ? ' top' + r.rank : ''}" data-iso="${r.iso}" tabindex="0" aria-current="${r.iso === state.selected}"
         aria-label="${r.rank}. ${r.name}, score ${Math.round(r.total)} out of 100">
@@ -306,11 +306,13 @@
       return;
     }
     if (state.feed === 'live') {
+      $('fx-note').textContent = 'Exchange rates are live';
       chip.className = 'chip chip-live'; chip.textContent = `ECB rates, ${niceDate(state.feedInfo.date)} ${state.feedInfo.date.slice(0, 4)}`;
       line.innerHTML = `live from the <a href="${ECB_PAGE}" target="_blank" rel="noopener">ECB</a>, ONS, OECD, Eurostat, World Bank and tax authorities`;
       $('updated-wrap').innerHTML = `updated <time id="updated" datetime="${state.feedInfo.fetched.toISOString()}">${londonTime(state.feedInfo.fetched)}</time> UK time`;
     } else {
       chip.className = 'chip chip-snap'; chip.textContent = 'Live feed offline';
+      $('fx-note').textContent = `Exchange rates are the ${niceDate(state.feedInfo.date)} ${state.feedInfo.date.slice(0, 4)} ECB snapshot`;
       line.innerHTML = `from the <a href="${ECB_PAGE}" target="_blank" rel="noopener">ECB</a> (last snapshot), ONS, OECD, Eurostat, World Bank and tax authorities`;
       $('updated-wrap').textContent = `rates as of ${state.data.fx.snapshot.time_label}`;
     }

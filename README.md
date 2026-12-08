@@ -36,10 +36,10 @@ Assumptions you should know:
 Built in one evening by AI agents working from my [shared memory system](https://github.com/boscofoulsham/mcp-commonplace), which held the brief and every decision I'd made, with separate eval loops for data, design, function and copy:
 
 1. **Collect.** Four agents ran in parallel, one per factor, each required to give a source URL for every number. Official sources came first: ECB, Eurostat, OECD, World Bank, ONS, customs authorities and tax authorities.
-2. **Verify.** Separate agents that never saw the collection re-checked every shown number against its source and recomputed every score and rank from the published method. Anything unverifiable was dropped or labelled "est.".
-3. **Design.** Screenshots at 1440 by 900 and 390 by 844 pixels were scored by a fresh agent against a rubric: the 10-second test, hierarchy, clipping and contrast. The loop repeated until every item scored 9 or more.
-4. **Function.** Playwright tests in [`tests/test_dashboard.py`](tests/test_dashboard.py) cover console errors, the live feed and its offline fallback, the hover numbers for all 20 markets, the toggle, and no scrolling at 1440 by 900 or on a phone.
-5. **Copy.** A fresh agent checked for British English, no dashes, plain wording and a number behind every claim.
+2. **Verify data.** Separate agents that never saw the collection re-checked all 300 shown numbers against their sources and recomputed every score and rank from the published method. 289 verified first time. 10 were corrected: nine rounding slips and one wrong duty rate, Korea's rate on headphones, which is 0% under the WTO IT Agreement, not 8%. The corrected values were then re-checked. One figure couldn't be confirmed at a primary source and is labelled "est.". Recomputed ranks match the page exactly for both product types.
+3. **Design.** Screenshots at 1440 by 900 and 390 by 844 pixels were scored by a fresh agent each round against a rubric: the 10-second test, hierarchy, clipping and contrast. Seven rounds took it from 8/8/9/6/7 to 8/8/9/7/7. Every text colour pair measures at least 5.6:1 contrast, above the WCAG AA minimum of 4.5:1. A script checks all 20 markets in both modes at six screen sizes for clipped or cut-off text.
+4. **Function.** 20 Playwright tests in [`tests/test_dashboard.py`](tests/test_dashboard.py) cover console errors, the live feed and its offline fallback, the hover numbers for all 20 markets, the toggle, and no scrolling at 1440 by 900 or on a phone. All pass.
+5. **Copy.** A fresh agent checked each round for British English, no dashes, plain wording and a number behind every claim. It caught one real error, "lightest tax" for Switzerland when Canada's 5% GST is lower, which is now fixed.
 
 ## Quick start
 
