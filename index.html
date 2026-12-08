@@ -21,7 +21,7 @@
       <h1>Where should a UK brand sell next?</h1>
       <p class="sub">
         <span id="feed-chip" class="chip chip-wait">Loading rates</span>
-        <span id="feed-line">Exchange rates live from the ECB; other data from ONS, OECD, Eurostat, World Bank and tax authorities</span>
+        <span id="feed-line">live from the ECB (exchange rates), ONS, OECD, Eurostat, World Bank and tax authorities</span>
         <span class="sep" aria-hidden="true">·</span>
         <span id="updated-wrap">updated <time id="updated">--:--</time> UK time</span>
         <span class="sep" aria-hidden="true">·</span>
@@ -33,7 +33,7 @@
         <button type="button" role="radio" aria-checked="true" data-product="fashion">Fashion</button>
         <button type="button" role="radio" aria-checked="false" data-product="electronics">Electronics</button>
       </div>
-      <p id="toggle-note" class="toggle-note">Duties for a cotton T-shirt, HS 6109.10</p>
+      <p id="toggle-note" class="toggle-note">Duty on a £75 parcel of cotton T-shirts, HS 6109.10</p>
     </div>
   </header>
 
@@ -42,7 +42,8 @@
       <article class="hero" aria-live="polite">
         <p class="hero-kicker" id="hero-kicker">Recommendation for a UK fashion brand</p>
         <h2 class="hero-head" id="hero-head">Calculating</h2>
-        <ul class="hero-why" id="hero-why"></ul>
+        <div class="picks" id="picks"></div>
+        <p class="behind" id="behind"></p>
       </article>
 
       <article class="detail" id="detail" aria-live="polite">
@@ -64,7 +65,7 @@
   </main>
 
   <footer class="foot">
-    <p id="method-line" class="method">The four factors are each scored 0 to 100 across the 20 markets and weighted equally. Duties assume goods meet UK rules of origin. "est." marks an industry or derived figure. Hover or tap a country for every number and its source.</p>
+    <p id="method-line" class="method">The four factors are each scored 0 to 100 across the 20 markets and weighted equally. Duties are for a £75 parcel and assume goods meet UK rules of origin. "est." marks an industry or derived figure. Hover or tap a country, and any number, for its source.</p>
     <p class="credit">Built by my AI agents on the <a href="https://github.com/boscofoulsham">memory system and eval loop I open-sourced</a>.</p>
   </footer>
 </div>

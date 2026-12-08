@@ -4,7 +4,7 @@ A one-screen dashboard that ranks 20 e-commerce markets for a UK direct-to-consu
 
 **Live:** https://boscofoulsham.github.io/uk-expansion-dashboard/
 
-![Dashboard at 1440x900](screenshot.png)
+![The dashboard at 1440 by 900 pixels](screenshot.png)
 
 ## What it shows
 
@@ -19,14 +19,14 @@ Four factors, each scored 0 to 100 across the 20 markets (min-max), weighted equ
 
 | Factor | Inputs (weight within factor) | Source |
 |---|---|---|
-| Market size | Online buying power: household spending x share of adults who bought online in the last 12 months, log scale (75%). Share of recent online buyers who bought from sellers abroad (25%) | World Bank (2024); Eurostat isoc_ec_ib20 (2025), OECD ICT usage (US 2023, Canada 2022, Japan and Korea 2025), IMDA (Singapore 2024); Eurostat isoc_ec_ibos (2023) |
+| Market size | Online buying power: household spending × share of adults who bought online in the last 12 months, log scale (75%). Share of recent online buyers who bought from sellers abroad (25%) | World Bank (2024); Eurostat isoc_ec_ib20 (2025), OECD ICT usage (US 2023, Canada 2022, Japan and Korea 2025), IMDA (Singapore 2024); Eurostat isoc_ec_ibos (2023) |
 | Low tax burden | Standard VAT or GST rate, lower is better (50%). Sales a UK seller can make before it must register, log scale (50%) | European Commission, national tax authorities, Tax Foundation (US average sales tax) |
-| Low cost to sell | Duty payable on a £75 parcel of UK-origin goods, including the EU's flat €3 per item low-value duty and extra US tariffs (40%). 12-month GBP volatility from daily ECB rates, live (30%). Share of online spend paid by card (30%) | National tariff schedules and customs authorities; ECB; Worldpay Global Payments Report 2026 |
+| Low cost to sell | Duty payable on a £75 parcel of UK-origin goods, including the EU's flat €3 per item duty on low-value parcels and extra US tariffs (40%). 12-month GBP volatility from daily ECB rates, live (30%). Share of online spend paid by card (30%) | National tariff schedules and customs authorities; ECB; Worldpay Global Payments Report 2026 |
 | UK demand | UK goods exports to the market in 2025, excluding precious metals, log scale | ONS, trade in goods country-by-commodity exports |
 
 Assumptions you should know:
 
-- Duties assume the goods meet UK rules of origin. Each breakdown also shows the rate a brand pays if they don't (for example if it manufactures in Asia).
+- Duties assume the goods meet UK rules of origin. Each breakdown also shows the rate a brand pays if it doesn't (for example, if it manufactures in Asia).
 - Australia and New Zealand publish no comparable official figure for the share of adults who buy online, and Austria is not covered by the payments report. These are scored at the median of the other markets and labelled.
 - UK exports to the Netherlands and Belgium include goods passing through Rotterdam and Antwerp, so they overstate local demand.
 - Sales tax in the US varies by state; the dashboard uses the average combined state and local rate.
@@ -37,8 +37,8 @@ Built in one evening by AI agents working from my [shared memory system](https:/
 
 1. **Collect.** Four agents ran in parallel, one per factor, each required to give a source URL for every number. Official sources came first: ECB, Eurostat, OECD, World Bank, ONS, customs authorities and tax authorities.
 2. **Verify.** Separate agents that never saw the collection re-checked every shown number against its source and recomputed every score and rank from the published method. Anything unverifiable was dropped or labelled "est.".
-3. **Design.** Screenshots at 1440x900 and 390x844 were scored by a fresh agent against a rubric: the 10-second test, hierarchy, clipping and contrast. The loop repeated until every item scored 9 or more.
-4. **Function.** Playwright tests in [`tests/test_dashboard.py`](tests/test_dashboard.py) cover console errors, the live feed and its offline fallback, the hover numbers for all 20 markets, the toggle, and no scrolling at 1440x900 or on a phone.
+3. **Design.** Screenshots at 1440 by 900 and 390 by 844 pixels were scored by a fresh agent against a rubric: the 10-second test, hierarchy, clipping and contrast. The loop repeated until every item scored 9 or more.
+4. **Function.** Playwright tests in [`tests/test_dashboard.py`](tests/test_dashboard.py) cover console errors, the live feed and its offline fallback, the hover numbers for all 20 markets, the toggle, and no scrolling at 1440 by 900 or on a phone.
 5. **Copy.** A fresh agent checked for British English, no dashes, plain wording and a number behind every claim.
 
 ## Quick start

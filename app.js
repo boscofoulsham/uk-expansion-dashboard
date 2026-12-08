@@ -76,24 +76,24 @@
     const m = c.metrics;
     const P = state.data.products[product];
     const out = [];
-    const add = (label, key, text) => { if (m[key]) out.push({ label, m: m[key], text: text ?? (m[key].imputed ? 'No data' : m[key].display) }); };
+    const add = (label, key, text) => { if (m[key]) out.push({ label, m: m[key], text: text ?? (m[key].imputed ? 'No data, median used' : m[key].display) }); };
     if (fkey === 'size') {
-      add(`Buy online${m.online_share.imputed ? '' : ', ' + m.online_share.as_of}`, 'online_share');
-      add('Consumer spend, 2024', 'household_spend');
-      add(`Foreign sellers${m.cross_border.imputed ? '' : ', ' + m.cross_border.as_of}`, 'cross_border');
+      add(`Adults buying online${m.online_share.imputed ? '' : ', ' + m.online_share.as_of}`, 'online_share');
+      add('Household spend, 2024', 'household_spend');
+      add(`Buy from abroad${m.cross_border.imputed ? '' : ', ' + m.cross_border.as_of}`, 'cross_border');
     } else if (fkey === 'tax') {
       add(c.iso === 'US' ? 'Sales tax' : 'VAT or GST', 'vat_rate');
       add('Register from', 'reg_threshold');
     } else if (fkey === 'cost') {
       add(`Duty, UK-made`, `duty_${product}`);
       add('Duty, other origin', `duty_mfn_${product}`);
-      add(`GBP/${c.currency} volatility`, 'fx_vol');
-      add(`Paid by card${m.card_share.imputed ? '' : ', 2025'}`, 'card_share');
-      add('Local method', 'payments');
+      add(`GBP/${c.currency} volatility, 12 months`, 'fx_vol');
+      add(`Online spend by card${m.card_share.imputed ? '' : ', 2025'}`, 'card_share');
+      add('Local payment method', 'payments');
     } else if (fkey === 'demand') {
       add('UK exports, 2025', 'uk_exports');
       add('Change on 2024', 'uk_exports_chg');
-      add('Per resident, 2025', 'uk_exports_pc');
+      add('UK exports per resident', 'uk_exports_pc');
     }
     return out;
   }
@@ -110,11 +110,11 @@
     if (!state.selected || !state.pinned) state.selected = rows[0].iso;
 
     // toggle note
-    $('toggle-note').textContent = `Duties for ${d.products[product].example}`;
+    $('toggle-note').textContent = `Duty on a £75 parcel of ${d.products[product].plural}`;
 
     // legend
     $('legend').innerHTML = d.factors.map((f) => `<li><i style="background:var(--${f.key})"></i>${f.legend || f.label}</li>`).join('') +
-      `<li class="legend-chip">▲▼ vs ${other}</li>`;
+      `<li class="legend-chip">▲▼ rank vs ${other}</li>`;
 
     // ranking rows
     const ol = $('ranking');
@@ -143,30 +143,30 @@
 
   function theName(c) { return c.article ? `the ${c.name_short || c.name}` : (c.name_short || c.name); }
 
-  function phrase(c, fkey, product, r, weak) {
+  function line(c, fkey, product, r, weak) {
     const m = c.metrics;
     const P = state.data.products[product];
-    const tax = c.iso === 'US' ? 'average sales tax' : c.iso === 'JP' ? 'consumption tax' : ['CA', 'AU', 'NZ', 'SG'].includes(c.iso) ? 'GST' : 'VAT';
+    const tax = c.iso === 'US' ? 'sales tax' : c.iso === 'JP' ? 'consumption tax' : ['CA', 'AU', 'NZ', 'SG'].includes(c.iso) ? 'GST' : 'VAT';
     const rate = m.vat_rate.display.replace(' avg', '').replace(' GST', '');
-    switch (fkey) {
-      case 'size': {
-        if (weak) {
+    const rk = (k) => `#${r['rank_' + k]}`;
+    if (weak) {
+      switch (fkey) {
+        case 'size': {
           const maxHh = Math.max(...state.data.countries.map((x) => x.metrics.household_spend.value));
-          return `a small market, with household spending of ${m.household_spend.display}, ${nf(m.household_spend.value / maxHh * 100, 0)}% of the US figure`;
+          return `small market, households spend ${m.household_spend.display}, ${nf(m.household_spend.value / maxHh * 100, 0)}% of the US`;
         }
-        return m.online_share.imputed ? `households spend ${m.household_spend.display} a year` : `households spend ${m.household_spend.display} a year and ${m.online_share.display} of adults buy online`;
+        case 'tax': return `${rate} ${tax}, due from the first sale`;
+        case 'cost': return `${m[`duty_${product}`].display} duty on UK-made ${P.short}s`;
+        case 'demand': return `bought only ${m.uk_exports.display} of UK goods in 2025`;
       }
-      case 'tax':
-        if (weak) return m.reg_threshold.value > 0 ? `${rate} ${tax}` : `${rate} ${tax}, due from the first sale`;
-        return m.reg_threshold.value > 0 ? `${rate} ${tax} and no registration until ${m.reg_threshold.phrase} of sales${c.iso === 'US' ? ' in a state' : ''}` : `${rate} ${tax}`;
-      case 'cost':
-        if (weak) return `${m[`duty_${product}`].display} duty on UK-made ${P.short}s`;
-        return `${m[`duty_${product}`].display} duty on UK-made ${P.short}s and GBP/${c.currency} volatility of ${m.fx_vol.display} a year`;
-      case 'demand': {
-        const chg = `${m.uk_exports_chg.display} on 2024`;
-        if (weak) return `only ${m.uk_exports.display} of UK goods bought in 2025 (${chg})`;
-        return `it bought ${m.uk_exports.display} of UK goods in 2025 (${chg}), #${r.rank_demand} of 20`;
-      }
+    }
+    switch (fkey) {
+      case 'size': return `<b>${rk('size')} market size:</b> households spend ${m.household_spend.display}` + (m.online_share.imputed ? '' : `, ${m.online_share.display} buy online`);
+      case 'tax': return m.reg_threshold.value > 0
+        ? `<b>${rk('tax')} on tax:</b> ${rate} ${tax}, no registration until ${m.reg_threshold.phrase}${c.iso === 'US' ? ' in most states' : ''}`
+        : `<b>${rk('tax')} on tax:</b> ${rate} ${tax}`;
+      case 'cost': return `<b>${rk('cost')} on cost:</b> ${m[`duty_${product}`].display} duty on UK-made ${P.short}s, GBP/${c.currency} volatility ${m.fx_vol.display}`;
+      case 'demand': return `<b>${rk('demand')} for UK demand:</b> bought ${m.uk_exports.display} of UK goods in 2025 (${m.uk_exports_chg.display})`;
     }
     return '';
   }
@@ -174,31 +174,31 @@
   function renderHero(rows, product) {
     const d = state.data;
     const byIso = Object.fromEntries(d.countries.map((c) => [c.iso, c]));
-    const [a, b, c3] = rows;
-    const A = byIso[a.iso], B = byIso[b.iso], C3 = byIso[c3.iso];
+    const [a, b, c3, c4] = rows;
+    const A = byIso[a.iso], B = byIso[b.iso];
+    const short = (C) => C.name_short || C.name;
     $('hero-kicker').textContent = `Recommendation for a UK ${d.products[product].brand} brand`;
     $('hero-head').textContent = `Launch in ${theName(A)} next, then ${theName(B)}.`;
     const order = (r) => d.factors.map((f) => f.key).sort((x, y) => r.fs[y] - r.fs[x]);
-    const short = (C) => C.name_short || C.name;
-    const why = (r, C) => {
+    const pick = (r, C) => {
       const o = order(r);
-      const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
-      return `<b>${short(C)}, ${Math.round(r.total)}/100.</b> ${cap(phrase(C, o[0], product, r))}; ${phrase(C, o[1], product, r)}.<span class="watch"><em>Watch:</em> ${phrase(C, o[3], product, r, true)}.</span>`;
+      return `<div class="pick"><p class="pick-name">${short(C)} <span>${Math.round(r.total)}</span><small>/100</small></p>
+        <ul><li>${line(C, o[0], product, r)}</li><li>${line(C, o[1], product, r)}</li>
+        <li class="watch"><em>Watch:</em> ${line(C, o[3], product, r, true)}</li></ul></div>`;
     };
-    const lead = Math.round(b.total) - Math.round(c3.total);
-    $('hero-why').innerHTML = [
-      `<li>${why(a, A)}</li>`,
-      `<li>${why(b, B)}</li>`,
-      `<li><b>Close behind ${short(B)}:</b> ${short(C3)} on ${Math.round(c3.total)}, ${lead} point${lead === 1 ? '' : 's'} back, then ${short(byIso[rows[3].iso])} on ${Math.round(rows[3].total)}.</li>`,
-    ].join('');
+    $('picks').innerHTML = pick(a, A) + pick(b, B);
+    $('behind').innerHTML = `Close behind: ${short(byIso[c3.iso])} on ${Math.round(c3.total)} (${Math.round(b.total) - Math.round(c3.total)} back), ${short(byIso[c4.iso])} on ${Math.round(c4.total)} (${Math.round(b.total) - Math.round(c4.total)} back).`;
   }
 
+  function tip(m) {
+    return (m.source_name || '') + (m.as_of && m.as_of !== 'n/a' ? ', ' + niceAsOf(m.as_of) : '') + (m.public_note ? '. ' + m.public_note : '');
+  }
   function srcLink(m) {
     if (!m.source_url) return '';
     const label = m.source_short || 'source';
     return `<a href="${m.source_url}" target="_blank" rel="noopener" title="${escapeAttr(m.source_name + (m.as_of ? ', ' + niceAsOf(m.as_of) : '') + (m.public_note ? '. ' + m.public_note : ''))}">${label}</a>`;
   }
-  function niceAsOf(a) { return String(a).replace(/(\d{4})-(\d{2})-(\d{2})/g, (_, y, mo, d) => niceDate(`${y}-${mo}-${d}`) + ' ' + y); }
+  function niceAsOf(a) { return String(a).replace(/(\d{4})-(\d{2})-(\d{2})/g, (_, y, mo, d) => niceDate(`${y}-${mo}-${d}`) + ' ' + y).replace(/^(\d{4})-(\d{2})$/, (_, y, mo) => new Date(Date.UTC(+y, +mo - 1, 1)).toLocaleDateString('en-GB', { month: 'short', year: 'numeric', timeZone: 'UTC' })); }
   function escapeAttr(s) { return String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;'); }
 
   function renderDetail() {
@@ -210,14 +210,15 @@
     document.querySelectorAll('.row').forEach((el) => el.setAttribute('aria-current', el.dataset.iso === state.selected));
     $('tiles').innerHTML = d.factors.map((f) => {
       const facts = factList(c, f.key, state.product).map((x) => {
-        const est = x.m.status === 'estimate' || x.m.imputed ? `<span class="est" title="${escapeAttr(x.m.imputed ? 'No comparable official figure; scored at the median of the other markets.' : 'From an industry source or derived by us, not an official statistic.')}">${x.m.imputed ? 'median' : 'est.'}</span>` : '';
-        return `<li><span>${x.label}${srcLink(x.m)}</span><span class="v">${x.text}${est}</span></li>`;
+        const est = x.m.status === 'estimate' && !x.m.imputed ? `<span class="est" title="From an industry source or derived by us, not an official statistic.">est.</span>` : '';
+        const val = x.m.source_url ? `<a href="${x.m.source_url}" target="_blank" rel="noopener" title="${escapeAttr(tip(x.m))}">${x.text}</a>` : `<span title="${escapeAttr(tip(x.m))}">${x.text}</span>`;
+        return `<li><span>${x.label}</span><span class="v">${val}${est}</span></li>`;
       }).join('');
       return `<div class="tile" data-f="${f.key}">
-        <div class="tile-top"><span class="tile-name"><i style="background:var(--${f.key})"></i>${f.label}</span><span class="tile-rank">#${r['rank_' + f.key]} of 20</span></div>
+        <div class="tile-top"><span class="tile-name" title="${escapeAttr('Weights: ' + f.why)}"><i style="background:var(--${f.key})"></i>${f.label}</span><span class="tile-rank">#${r['rank_' + f.key]} of 20</span></div>
         <div class="tile-score">${Math.round(r.fs[f.key])}<small>/100</small></div>
         <ul class="facts">${facts}</ul>
-        <p class="tile-why">${f.why}</p>
+        <p class="tile-why">Sources: ${[...new Set(factList(c, f.key, state.product).map((x) => x.m.source_short).filter((t) => t && t !== 'source'))].join(', ')}</p>
       </div>`;
     }).join('');
   }
@@ -298,8 +299,8 @@
       return;
     }
     if (state.feed === 'live') {
-      chip.className = 'chip chip-live'; chip.textContent = `Live ECB rates, ${niceDate(state.feedInfo.date)}`;
-      line.innerHTML = `Exchange rates live from the <a href="${ECB_PAGE}" target="_blank" rel="noopener">ECB</a>; other data from ONS, OECD, Eurostat, World Bank and tax authorities`;
+      chip.className = 'chip chip-live'; chip.textContent = `ECB rates, ${niceDate(state.feedInfo.date)} ${state.feedInfo.date.slice(0, 4)}`;
+      line.innerHTML = `live from the <a href="${ECB_PAGE}" target="_blank" rel="noopener">ECB</a> (exchange rates), ONS, OECD, Eurostat, World Bank and tax authorities`;
       $('updated-wrap').innerHTML = `updated <time id="updated" datetime="${state.feedInfo.fetched.toISOString()}">${londonTime(state.feedInfo.fetched)}</time> UK time`;
     } else {
       chip.className = 'chip chip-snap'; chip.textContent = 'Live feed offline';
